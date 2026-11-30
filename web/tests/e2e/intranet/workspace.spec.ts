@@ -292,8 +292,8 @@ test("no cookie is stored and pages of another origin cannot read the service", 
   await page.goto(demo.origin);
   await expect(page.getByRole("heading", {name:"Overview", exact:true})).toBeVisible();
   expect(await context.cookies()).toEqual([]);
-  // Another origin that reaches the same service: without the header the read is refused, and with it the
-  // preflight is not answered.
+  // Another origin that reaches the same service cannot read it: no response allows it (no CORS). The service's own
+  // refusals are checked by the backend tests.
   const other = await context.newPage();
   await other.goto(demo.origin.replace("localhost", "127.0.0.1"));
   const outcomes = await other.evaluate(async origin => Promise.all(([{}, {"X-Cerebro-Request": "1"}] as Record<string, string>[]).map(async headers => {

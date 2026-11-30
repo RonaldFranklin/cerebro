@@ -44,6 +44,12 @@ test("the rail is reached from the keyboard and Escape dismisses every shown too
   const graph = page.getByRole("link", {name: "Graph", exact: true});
   const notes = page.getByRole("link", {name: "Notes", exact: true});
   const shown = (link: typeof graph) => link.locator(".rail-tooltip");
+  for (const name of ["Graph", "Notes", "Recent changes", "Health"]) {
+    const link = page.getByRole("navigation", {name: "Workspace"}).getByRole("link", {name, exact: true});
+    await expect(link).toHaveAttribute("aria-label", name);
+    const box = (await link.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  }
   await expect(shown(graph)).toBeHidden();
   await page.getByRole("link", {name: "Cérebro home"}).focus();
   for (let i = 0; i < 2; i++) await page.keyboard.press("Tab");
@@ -56,6 +62,9 @@ test("the rail is reached from the keyboard and Escape dismisses every shown too
   await page.keyboard.press("Escape");
   await expect(shown(graph)).toBeHidden();
   await expect(shown(notes)).toBeHidden();
+  await graph.focus();
+  await page.keyboard.press("Enter");
+  await expect(graph).toHaveAttribute("aria-current", "page");
 });
 
 test("narrow screens keep the top bar in focus order", async ({page}) => {

@@ -185,6 +185,17 @@ def test_other_web_pages_are_refused(tmp_path: Path) -> None:
             ({"Content-Type": ""}, 415),
         ):
             assert live.fetch("PUT", NOTE, headers, draft)[0] == expected, headers
+        # No preflight is answered, so no other origin may send the header.
+        preflight = {"X-Cerebro-Request": "", "Access-Control-Request-Method": "GET"}
+        preflight["Access-Control-Request-Headers"] = "x-cerebro-request"
+        for extra in ({"Origin": other}, {"Origin": live.origin}):
+            for path in ("/api/overview", NOTE, "/api/activity"):
+                status, replied, _ = live.fetch("OPTIONS", path, {**preflight, **extra})
+                assert status in {403, 405}, (path, extra)
+                assert not [name for name in replied if name.startswith("access-control-")]
+        for method, path in [("HEAD", "/api/overview"), ("GET", "/api/overview/"), ("GET", "/api/%6Fverview")]:
+            assert live.fetch(method, path, {"X-Cerebro-Request": ""})[0] == 403, (method, path)
+        assert live.fetch("GET", "/api/activity/", {"X-Cerebro-Request": ""})[0] == 403
         # DNS rebinding: another name for the same address.
         for host in ("other.invalid", f"127.0.0.1:{live.port}", "localhost"):
             for path in ("/", "/api/overview", "/api/activity"):
