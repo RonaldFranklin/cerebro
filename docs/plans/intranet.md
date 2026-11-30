@@ -18,37 +18,45 @@ Decision record: [ADR-0032](../adr/0032-intranet-edition.md). Branch: `edition/i
 
 | Concern | New code | Upstream code reused unchanged |
 |---|---|---|
-| Static token | `application/use_cases/authenticate_static_token.py` (standard library only) | `AuthenticateTokenRequest`, `AccessContext`, `hash_token_secret` |
+| Static token | `application/use_cases/authenticate_static_token.py` (standard library only; secret, listener and client name are explicit arguments) | `AuthenticateTokenRequest`, `AccessContext`, `hash_token_secret` |
 | Client name | `adapters/inbound/intranet_mcp.py`, a wrapper around `http_app` | `mcp_http`, `mcp_tools` |
 | Client activity in Health | `application/use_cases/client_activity.py` | `UsageCounters`, `RecordTokenUse`, `TokenActivityRow` |
-| Browser API | `adapters/inbound/intranet_browser.py` | `browser_http`, `browser_reads`, `browser_edit`, `browser_history`, `browser_assets` |
+| Browser API | `adapters/inbound/intranet_browser.py`, `adapters/inbound/intranet_activity.py` | `browser_http`, `browser_reads`, `browser_edit`, `browser_history`, `browser_assets` |
 | Composition | `bootstrap/intranet.py`, entry point `cerebro-intranet` | `build_container`, `bootstrap/observe` |
 
 **MCP wrapper.** It authenticates the bearer token first; a request that fails reaches `http_app` untouched and gets
 401 with its body unread. For an authenticated request it reads the bounded body, takes the client name from
-`initialize`, the `_meta` envelope or the session header, puts it in a context variable that the static authentication
-reads, removes the session header before `http_app` (which refuses one) and adds it to the `initialize` response.
+the `_meta` envelope, `initialize` or the session header, and keeps it in a context variable owned by that module. An
+object there implements the authentication contract `http_app` expects, reads the variable (reset after each request)
+and passes the name to the static use case. The wrapper removes the session header before `http_app` (which refuses
+one), adds it to the `initialize` response and answers authenticated `GET` and `DELETE` with 405 itself.
 The name is both the agent name and the credential id, so usage counters, activity, quota and `Written-by` follow it
 without changing those use cases.
 
 **Browser.** The new API installs the same read, edit and history routes with an owner context at `restricted`. It
-keeps the `Origin`, content type, JSON depth, body size, control character and no-store rules of `browser_api`.
-The activity stream is the upstream `activity_stream` behind a small wrapper that supplies an always-open session
-check; if that proves contrived in review, step 3 changes `browser_activity` to take the check as a parameter instead.
+keeps the `Origin`, content type, JSON depth, body size, control character and no-store rules of `browser_api`, and
+adds the custom header and Fetch Metadata rules of the ADR. `browser_activity` requires a session cookie and imports
+`browser_api`, so the activity stream is mirrored without the session checks, keeping its bounds, filtering and
+shutdown behaviour. The edition imports neither upstream module.
 
-**Drift guard.** A test records the content hash of each upstream file the edition mirrors (`browser_api.py`, and the
-parts of `bootstrap/mcp.py` copied into the composition). A merge that changes one fails until someone ports the change
+`browser_http` is reused for the `Host` and `Origin` checks. The composition accepts an `http` or `https` origin; the
+upstream parser accepts `https` only. Behind a reverse proxy the original `Host`, port included, must be forwarded
+(nginx: `proxy_set_header Host $http_host`), or every page is refused.
+
+**Drift guard.** A test records the content hash of each upstream file the edition mirrors (`browser_api.py`,
+`browser_activity.py` and `bootstrap/mcp.py`, parts of which are copied into the composition). A merge that changes one fails until someone ports the change
 and updates the hash.
 
 **Upstream tests.** Tests of removed behaviour are excluded from collection in new `conftest.py` files (and Playwright
 `testIgnore`), each exclusion with its reason, so upstream test files stay unedited. Where a file mixes removed and
-retained behaviour, the retained cases are covered by edition tests before the file is excluded.
+retained behaviour, the retained cases are covered by edition tests before the file is excluded. Only tests of removed
+entry points are excluded: tests of use cases that stay in the tree keep running, so the coverage gate holds.
 
 ## 3. Configuration
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `CEREBRO_TOKEN` | the fixed MCP token | required |
+| `CEREBRO_TOKEN` | the fixed MCP token (`openssl rand -hex 32`; base64 output has refused characters) | required |
 | `CEREBRO_HOST` | numeric bind address | `127.0.0.1` (the container binds all its interfaces) |
 | `CEREBRO_PORT` | listener port | `8765` |
 | `CEREBRO_ORIGIN` | the URL people open, `http` or `https` | `http://localhost:<port>` |
@@ -62,7 +70,7 @@ The content, state, index, key, Git and quota settings are unchanged.
 | 1 | ADR and plan | ADR-0032, this plan, branch note in `AGENTS.md`, CI on pushes to the branch | owner approves |
 | 2 | MCP with a static token | static authentication, client name, wrapper, `cerebro-intranet` serving `/mcp` | missing or short token stops the start; wrong token 401 with the body unread; right token has `restricted`, `read`, `write`, `core`; attribution from `clientInfo` in both protocol eras; `agent` fallback; token absent from logs and output |
 | 3 | Open UI and one listener | edition browser API, activity stream, web UI without sign-in, Health entrance, origin rules | UI and every screen work without sign-in, over HTTP and HTTPS; foreign `Host` and `Origin` refused; no cookie is set; browser tests pass |
-| 4 | Removal, deployment, docs | client activity replaces the token table; token and password CLI commands removed; `cerebro-mcp` entry points replaced; Dockerfile; `deploy/intranet/compose.yaml`; `.env.example`; installation README for Claude Code, Codex and VS Code; sync guide; sync merge option | no entry point reaches a removed feature; Compose model test; documented commands checked |
+| 4 | Removal, deployment, docs | client activity replaces the token table; token and password CLI commands removed; `cerebro-mcp` entry points replaced; Dockerfile; `deploy/intranet/compose.yaml`; `.env.example`; installation README for Claude Code, Codex and VS Code; sync guide | no entry point reaches a removed feature; Compose model test; documented commands checked |
 
 Steps 3 and 4 branch from the edition after the previous step is merged. After each step, record progress in Cérebro.
 
@@ -77,8 +85,12 @@ gh pr create --base edition/intranet
 ```
 
 A sync pull request must be merged with a **merge commit**. A squash would drop the link to `main` and bring the same
-conflicts back on the next sync. `scripts/merge-pr.sh` only squashes, so step 4 adds an explicit `--merge` option with
-the same green-check guarantees.
+conflicts back on the next sync. `scripts/merge-pr.sh` only squashes. Proposed, pending the owner's approval: a
+separate pull request to `main` adds a `--merge` option with the same green-check guarantees. Until it exists, the
+owner merges sync pull requests with a merge commit once every check is green.
+
+The diff of a sync pull request holds all of `main`'s changes, already reviewed there. Its review covers the conflict
+resolutions (`git show --remerge-diff` on the merge commit) and every drift guard update.
 
 Files expected to conflict: `AGENTS.md`, `README.md`, `.env.example`, `.github/workflows/ci.yml`, `Dockerfile`,
 `backend/pyproject.toml`, `docs/adr/README.md`, `adapters/inbound/cli.py`, `bootstrap/cli.py` and, in `web/`,

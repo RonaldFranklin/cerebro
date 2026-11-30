@@ -9,7 +9,11 @@
   [ADR-0029](0029-owner-browser-full-access-on-public-listener.md).
 - **Amends on that branch:** [ADR-0005](0005-sensitivity-and-access-ceiling.md),
   [ADR-0011](0011-single-user-instance.md), [ADR-0017](0017-cli-and-mcp-transports.md),
-  [ADR-0022](0022-core-scope.md) and [ADR-0031](0031-usage-counters-and-live-activity.md).
+  [ADR-0020](0020-direct-agent-writes.md) (it rejects caller attribution),
+  [ADR-0021](0021-readable-note-ids.md) (quota per token), [ADR-0022](0022-core-scope.md),
+  [ADR-0024](0024-create-replay-from-git.md) (replay bound to the token),
+  [ADR-0031](0031-usage-counters-and-live-activity.md) and the access, token and quota rules of
+  [the domain model](../domain-model.md).
 
 ## Context
 
@@ -25,12 +29,14 @@ identity proxy or public entrance. The rest of Cérebro stays as it is, and `mai
   including core (P0) notes, over MCP.
 - **Attribution is not authentication.** The client name in commits and in the activity feed is what the client says
   about itself. Anyone with the token can use any name, except the reserved `owner`.
-- **Still defended:** web pages on other origins that a network user visits (exact `Host` check against DNS rebinding,
-  exact `Origin` on mutations, no CORS, CSP); anonymous MCP callers (refused before the body is read); accidental
-  secrets in notes; disk and backup exposure of `restricted` notes (encrypted at rest); runaway clients (size,
+- **Still defended:** web pages on other origins that a network user visits cannot read data or change notes (exact
+  `Host` check against DNS rebinding, exact `Origin` on mutations, no CORS, CSP); anonymous MCP callers (refused before the body
+  is read); accidental secrets in notes; disk and backup exposure of `restricted` notes (encrypted at rest); runaway clients (size,
   concurrency and write-rate bounds).
 - **Not defended:** a malicious or compromised host on the network, and anyone observing plain HTTP traffic, who can
   read the token and every note. HTTPS through an internal reverse proxy is recommended.
+- **Residual on plain HTTP:** browsers send Fetch Metadata only to secure contexts, so a web page a network user
+  visits can open live activity streams it cannot read and hold all the stream slots. Only live activity is lost.
 
 ## Decision
 
@@ -47,21 +53,27 @@ identity proxy or public entrance. The rest of Cérebro stays as it is, and `mai
 - The token comes from the environment variable `CEREBRO_TOKEN` only. The service refuses to start when it is
   missing, shorter than 32 characters, longer than 512 or holds a character outside `A-Z a-z 0-9 _ ~ -`.
 - It is sent as `Authorization: Bearer`. The service keeps its SHA-256 digest and compares digests in constant time.
-  The token is never logged, printed, stored or put in an error.
+  The service never logs, prints or puts it in an error, and writes it nowhere. Protecting the file or environment
+  that supplies it is the operator's task.
 - It grants the ceiling `restricted` and the scopes `read`, `write` and `core`.
 - Changing it means changing the variable and restarting. There is no revocation of a single client.
 
 ### Attribution by client name
 
-- The name is the MCP `clientInfo.name`, normalized to lowercase ASCII `a-z 0-9 _ -` and at most 64 characters. An
-  empty result, or the reserved `owner`, becomes `agent`.
+- The name is the MCP `clientInfo.name`, lowercased and reduced to ASCII, matching `[a-z0-9][a-z0-9_-]{0,63}`: other
+  characters become `-` and leading or trailing separators are dropped. An empty result, or the reserved `owner`,
+  becomes `agent`. Every result is a valid agent name and credential id.
 - It is the `Written-by` trailer of commits, the client of activity events and the key of usage counters, write quota
   and create replay.
 - Where it is read from, because the transport stays stateless:
-  - protocol revisions with a per-request envelope send it in `params._meta`;
-  - handshake revisions send it only in `initialize`. The service answers with an `Mcp-Session-Id` that carries the
-    normalized name; the client repeats that header on later requests. The server stores no session, and a restart
-    changes nothing. A client that does not repeat it is `agent`.
+  - protocol revisions with a per-request envelope send it in
+    `params._meta["io.modelcontextprotocol/clientInfo"]`;
+  - handshake revisions send it only in `initialize`. The service answers with an `Mcp-Session-Id` made of a random
+    part and the normalized name; the client repeats that header on later requests. The server stores no session, and
+    a restart changes nothing. A client that does not repeat it is `agent`.
+  - If a request carries more than one, the envelope wins over `initialize`, and both over the header.
+- A client that holds a session id may send `GET` and `DELETE`. The service answers them with 405 after
+  authentication and does not count them.
 
 ### Web UI: no authentication
 
@@ -69,6 +81,9 @@ identity proxy or public entrance. The rest of Cérebro stays as it is, and `mai
   Health and Live activity. Owner edits are still committed as `owner`.
 - Passwords, sessions, CSRF tokens and cookies do not exist in this edition. Mutations require the exact `Origin` and
   a JSON content type. The CSP, no-store responses, input limits and Markdown sanitization are unchanged.
+- To replace what the `SameSite` cookie did against other web pages: every JSON request, reads included, requires the
+  header `X-Cerebro-Request: 1`, and any API request whose `Sec-Fetch-Site` is present and is not `same-origin` or
+  `none` is refused.
 
 ### Removed from the edition
 
@@ -92,8 +107,9 @@ encryption of `restricted` notes, the search and graph indexes and every other s
 - Setup is a URL and a token.
 - No per-person or per-agent access control, audit identity or revocation. Git history names client software, not
   people.
-- The write quota applies per client name. A client that changes its name gets a new quota, so it limits accidents, not
-  abuse. People using the same client software share one quota and one create-replay space.
+- The write quota (default 60 attempts per rolling hour) applies per client name. A client that changes its name gets
+  a new quota, so it limits accidents, not abuse. Everyone using the same client software shares one quota and one
+  create-replay space; the operator raises `CEREBRO_WRITES_PER_HOUR` if that is too low.
 - Usage rows are kept per client name ever seen; the Health view bounds how many it shows.
 - The limit of four live activity streams now serves everyone viewing the graph.
 - Over plain HTTP, browser features restricted to secure contexts (such as copying to the clipboard) do not work.
