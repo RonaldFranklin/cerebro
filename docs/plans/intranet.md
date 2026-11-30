@@ -1,9 +1,8 @@
 # Plan: intranet edition
 
 Decision record: [ADR I-0001](../adr/intranet/I-0001-intranet-edition.md). Branch: `edition/intranet`,
-created from `main` at `3be032d`. Status: steps 1 and 2 are implemented; steps
-3 and 4 are planned. Between steps 2 and 4 the edition serves MCP through `cerebro-intranet`, while the upstream entry
-points still exist.
+created from `main` at `3be032d`. Status: steps 1 to 3 are implemented; step
+4 is planned. Until step 4, the edition runs through `cerebro-intranet` while the upstream entry points still exist.
 
 ## 1. Rules of the branch
 
@@ -54,7 +53,9 @@ one fails until someone ports the change and updates the hash.
 
 **Upstream tests.** Tests of removed behaviour are excluded from collection in new `conftest.py` files (and Playwright
 `testIgnore`), each exclusion with its reason, so upstream test files stay unedited. Where a file mixes removed and
-retained behaviour, the retained cases are covered by edition tests before the file is excluded. Only tests of removed
+retained behaviour, the retained cases are covered by edition tests before the file is excluded. In `web/`, component
+tests of removed behaviour are excluded by title in `playwright.config.ts` and covered by `intranet.spec.ts`; the
+end-to-end run covers every screen from `tests/e2e/intranet/`, since every upstream spec signs in. Only tests of removed
 entry points are excluded: tests of use cases that stay in the tree keep running, so the coverage gate holds.
 
 ## 3. Configuration

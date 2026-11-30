@@ -29,8 +29,11 @@ async function request<T>(path: string, options: RequestInit): Promise<T> {
   if (!path.startsWith("/api/") || url.origin !== location.origin || !url.pathname.startsWith("/api/") || url.hash) {
     throw new Error("Invalid API path.");
   }
+  const headers = new Headers(options.headers);
+  // The service requires it on every request: a page of another origin cannot send it.
+  headers.set("X-Cerebro-Request", "1");
   const response = await fetch(path, {
-    ...options, credentials: "same-origin", mode: "same-origin", cache: "no-store", redirect: "error",
+    ...options, headers, credentials: "same-origin", mode: "same-origin", cache: "no-store", redirect: "error",
   });
   if (!response.ok) {
     if (response.status === 422 && (options.method === "PUT" || options.method === "POST")) {
@@ -61,10 +64,10 @@ export async function logout(csrf: string, signal: AbortSignal): Promise<void> {
   await request<void>("/api/logout", { method: "POST", signal, headers: { "X-CSRF-Token": csrf } });
 }
 
-/** Bound to one authenticated session. Revoking it cancels reads and pending mutations. */
+/** Bound to one lifetime, whose end cancels reads and pending mutations. The intranet edition has no session. */
 export class ApiClient {
   constructor(
-    private readonly session: Session,
+    private readonly session: Session | null,
     private readonly lifetime: AbortSignal,
     private readonly expire: () => void,
     private readonly activity: () => void,
@@ -76,7 +79,8 @@ export class ApiClient {
 
   async write<T>(path: string, method: "POST" | "PUT", body: unknown, signal?: AbortSignal): Promise<T> {
     return this.send<T>(path, {
-      method, headers: { "Content-Type": "application/json", "X-CSRF-Token": this.session.csrf_token },
+      method, headers: { "Content-Type": "application/json",
+        ...(this.session && { "X-CSRF-Token": this.session.csrf_token }) },
       body: JSON.stringify(body),
     }, signal);
   }

@@ -72,11 +72,10 @@ type ShellProps = {
   ceiling: Ceiling;
   onNavigate: (path: string) => void;
   onSearch: (query: string) => void;
-  onLogout: () => void;
   children: ReactNode;
 };
 
-export function Shell({ path, ceiling, onNavigate, onSearch, onLogout, children }: ShellProps) {
+export function Shell({ path, ceiling, onNavigate, onSearch, children }: ShellProps) {
   function follow(event: MouseEvent<HTMLDivElement>) {
     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
@@ -95,7 +94,6 @@ export function Shell({ path, ceiling, onNavigate, onSearch, onLogout, children 
       <QuickSearch onSearch={onSearch} />
       <div className="topbar-session">
         <span className="ceiling-badge"><Icon name="lock" /><span>{ceiling} · owner</span></span>
-        <button type="button" className="sign-out" onClick={onLogout}>Sign out</button>
       </div>
     </header>
     <nav className="rail" aria-label="Workspace">
