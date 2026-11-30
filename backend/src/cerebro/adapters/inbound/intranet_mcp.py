@@ -87,24 +87,23 @@ def intranet_mcp(
         if not accepted(scope):
             await inner(scope, receive, send)
             return
-        if scope["method"] in {"GET", "DELETE"}:
-            # A client holding a session id opens a stream and ends the session; there is neither. Not counted.
+        if scope["method"] != "POST":
+            # A client holding a session id also sends GET, to open a stream, and DELETE, to end the session; there
+            # is neither. Such requests are not counted.
             await Response(status_code=405, headers={"Allow": "POST"})(scope, receive, send)
             return
         message: dict[str, object] | None = None
-        replay = receive
-        if scope["method"] == "POST":
-            body = await Request(scope, receive).body()
-            with contextlib.suppress(ValueError, RecursionError):  # ``http_app`` refuses such a body.
-                message = decode_frame(body)
-            sent = False
+        body = await Request(scope, receive).body()
+        with contextlib.suppress(ValueError, RecursionError):  # ``http_app`` refuses such a body.
+            message = decode_frame(body)
+        sent = False
 
-            async def replay() -> Message:
-                nonlocal sent
-                if sent:
-                    return await receive()
-                sent = True
-                return {"type": "http.request", "body": body, "more_body": False}
+        async def replay() -> Message:
+            nonlocal sent
+            if sent:
+                return await receive()
+            sent = True
+            return {"type": "http.request", "body": body, "more_body": False}
 
         name = _declared(message, Headers(scope=scope).getlist("mcp-session-id"))
         forwarded = {**scope, "headers": [(k, v) for k, v in scope["headers"] if k.lower() != _SESSION_HEADER]}

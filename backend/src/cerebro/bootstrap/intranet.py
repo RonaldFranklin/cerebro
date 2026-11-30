@@ -57,7 +57,8 @@ def serve() -> int:
     try:
         try:
             # The token comes from the environment only: an argument would show in the process list.
-            authenticate = AuthenticateStaticToken(os.environ.get("CEREBRO_TOKEN"))
+            # It is removed from the environment, so nothing started later can inherit it.
+            authenticate = AuthenticateStaticToken(os.environ.pop("CEREBRO_TOKEN", None))
         except InvalidStaticToken as error:
             raise ConfigurationError(f"CEREBRO_TOKEN: {error}") from None
         host, port = _address(os.environ)

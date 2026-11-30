@@ -206,7 +206,7 @@ def test_sessions_are_only_a_label(tmp_path: Path) -> None:
         label = headers["mcp-session-id"]
         assert label.startswith("visual-studio-code.")
         assert label != request(port, "POST", initialize)[1]["mcp-session-id"]
-        for method in ("GET", "DELETE"):
+        for method in ("GET", "DELETE", "PUT", "PATCH"):
             status, headers, _ = request(port, method, Mcp_Session_Id=label)
             assert (status, headers["allow"]) == (405, "POST")
         # The label is accepted without any stored session, and whatever a client puts in it is normalized again.
