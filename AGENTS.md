@@ -6,9 +6,9 @@ Claude Code reads this file automatically when no `CLAUDE.md` exists; keep it th
 > This repo holds the **application** code. The notes live in a separate **content repository**. This repo is meant
 > to be public: never add real notes, personal data or infrastructure details here.
 
-> **Branch `edition/intranet`:** pull requests target this branch, which is never merged into `main`.
-> [ADR I-0001](docs/adr/intranet/I-0001-intranet-edition.md) replaces the access, token and
-> browser authentication rules below. Read [the edition plan](docs/plans/intranet.md) first; it also says how to merge `main` in.
+> **Branch `edition/intranet`:** pull requests target this branch, which is never merged into `main`. [ADR
+> I-0001](docs/adr/intranet/I-0001-intranet-edition.md) replaces the access, token and browser authentication rules
+> below. Read [the edition plan](docs/plans/intranet.md) first; it also says how to merge `main` in.
 
 ## 1. What Cérebro is
 
