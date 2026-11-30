@@ -1,7 +1,7 @@
 # Plan: intranet edition
 
-Decision record: [ADR-0032](../adr/0032-intranet-edition.md). Branch: `edition/intranet`, created from `main` at
-`3be032d`. Status: **planned**; nothing below is implemented until its step is merged.
+Decision record: [ADR I-0001](../adr/intranet/I-0001-intranet-edition.md). Branch: `edition/intranet`,
+created from `main` at `3be032d`. Status: **planned**; nothing below is implemented until its step is merged.
 
 ## 1. Rules of the branch
 
@@ -11,6 +11,9 @@ Decision record: [ADR-0032](../adr/0032-intranet-edition.md). Branch: `edition/i
 - `AGENTS.md` applies: independent review, green CI, merge only with `scripts/merge-pr.sh`, and handover to the owner
   for ADR, security or dependency changes.
 - No new dependency is planned.
+- Edition decisions are numbered apart, in [`docs/adr/intranet/`](../adr/intranet/README.md) (`I-0001`, ...).
+- Owner authorization (2026-11-30): pull requests of steps 2 to 4 are merged after an independent review and green CI
+  while they follow ADR I-0001. A step that has to depart from it stops until the owner decides.
 - Prefer new files. Change an upstream file only to wire the edition or to remove a feature from it.
 - Domain code and existing use cases are not modified.
 
@@ -25,7 +28,7 @@ Decision record: [ADR-0032](../adr/0032-intranet-edition.md). Branch: `edition/i
 | Composition | `bootstrap/intranet.py`, entry point `cerebro-intranet` | `build_container`, `bootstrap/observe` |
 
 **MCP wrapper.** It authenticates the bearer token first; a request that fails reaches `http_app` untouched and gets
-401 with its body unread. For an authenticated request it reads the bounded body, takes the client name from
+401 with its body unparsed. For an authenticated request it reads the bounded body, takes the client name from
 the `_meta` envelope, `initialize` or the session header, and keeps it in a context variable owned by that module. An
 object there implements the authentication contract `http_app` expects, reads the variable (reset after each request)
 and passes the name to the static use case. The wrapper removes the session header before `http_app` (which refuses
@@ -67,8 +70,8 @@ The content, state, index, key, Git and quota settings are unchanged.
 
 | # | Pull request | Scope | Acceptance |
 |---|---|---|---|
-| 1 | ADR and plan | ADR-0032, this plan, branch note in `AGENTS.md`, CI on pushes to the branch | owner approves |
-| 2 | MCP with a static token | static authentication, client name, wrapper, `cerebro-intranet` serving `/mcp` | missing or short token stops the start; wrong token 401 with the body unread; right token has `restricted`, `read`, `write`, `core`; attribution from `clientInfo` in both protocol eras; `agent` fallback; token absent from logs and output |
+| 1 | ADR and plan | ADR I-0001, this plan, branch note in `AGENTS.md`, CI on pushes to the branch | owner approves |
+| 2 | MCP with a static token | static authentication, client name, wrapper, `cerebro-intranet` serving `/mcp` | missing or short token stops the start; wrong token 401 with the body unparsed; right token has `restricted`, `read`, `write`, `core`; attribution from `clientInfo` in both protocol eras; `agent` fallback; token absent from logs and output; session header checked with Claude Code, Codex and VS Code |
 | 3 | Open UI and one listener | edition browser API, activity stream, web UI without sign-in, Health entrance, origin rules | UI and every screen work without sign-in, over HTTP and HTTPS; foreign `Host` and `Origin` refused; every fetch sends `X-Cerebro-Request` and the stream works without it; no cookie is set; browser tests pass |
 | 4 | Removal, deployment, docs | client activity replaces the token table; token and password CLI commands removed; `cerebro-mcp` entry points replaced; Dockerfile; `deploy/intranet/compose.yaml`; `.env.example`; installation README for Claude Code, Codex and VS Code; sync guide | no entry point reaches a removed feature; Compose model test; documented commands checked |
 
@@ -85,14 +88,13 @@ gh pr create --base edition/intranet
 ```
 
 A sync pull request must be merged with a **merge commit**. A squash would drop the link to `main` and bring the same
-conflicts back on the next sync. `scripts/merge-pr.sh` only squashes. Proposed, pending the owner's approval: a
-separate pull request to `main` adds a `--merge` option with the same green-check guarantees. Until it exists, the
-owner merges sync pull requests with a merge commit once `gh pr checks <n> --watch` shows every check green.
+conflicts back on the next sync. `scripts/merge-pr.sh` squashes by default. A separate pull request to `main` adds a
+`--merge` option with the same green-check guarantees (approved by the owner). Until it reaches this branch, the owner
+merges sync pull requests with a merge commit once `gh pr checks <n> --watch` shows every check green.
 
 The diff of a sync pull request holds all of `main`'s changes, already reviewed there. Its review covers the conflict
 resolutions (`git show --remerge-diff` on the merge commit) and every drift guard update.
 
 Files expected to conflict: `AGENTS.md`, `README.md`, `.env.example`, `.github/workflows/ci.yml`, `Dockerfile`,
-`backend/pyproject.toml`, `docs/adr/README.md`, `adapters/inbound/cli.py`, `bootstrap/cli.py` and, in `web/`,
+`backend/pyproject.toml`, `adapters/inbound/cli.py`, `bootstrap/cli.py` and, in `web/`,
 `src/main.tsx`, `src/api.ts`, `src/Shell.tsx`, `src/Health.tsx`, `src/TokenTable.tsx` and the test configuration.
-`main` will also number an ADR 0032; keep both files and both index rows.

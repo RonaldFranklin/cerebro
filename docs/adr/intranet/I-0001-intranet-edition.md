@@ -1,19 +1,19 @@
-# ADR-0032: Intranet edition: single static token, no browser authentication
+# ADR I-0001: Intranet edition: single static token, no browser authentication
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-11-30
 - **Applies to:** the long-lived branch `edition/intranet` only. It is never merged into `main`.
-- **Supersedes on that branch:** [ADR-0010](0010-network-access.md), [ADR-0019](0019-owner-browser-api.md)
-  (authentication, sessions, CSRF, two listeners), [ADR-0027](0027-container-loopback-publication.md),
-  [ADR-0028](0028-token-decides-public-access.md) and
-  [ADR-0029](0029-owner-browser-full-access-on-public-listener.md).
-- **Amends on that branch:** [ADR-0005](0005-sensitivity-and-access-ceiling.md),
-  [ADR-0011](0011-single-user-instance.md), [ADR-0017](0017-cli-and-mcp-transports.md),
-  [ADR-0020](0020-direct-agent-writes.md) (it rejects caller attribution),
-  [ADR-0021](0021-readable-note-ids.md) (quota per token), [ADR-0022](0022-core-scope.md),
-  [ADR-0024](0024-create-replay-from-git.md) (replay bound to the token),
-  [ADR-0031](0031-usage-counters-and-live-activity.md) and the access, token and quota rules of
-  [the domain model](../domain-model.md).
+- **Supersedes on that branch:** [ADR-0010](../0010-network-access.md), [ADR-0019](../0019-owner-browser-api.md)
+  (authentication, sessions, CSRF, two listeners), [ADR-0027](../0027-container-loopback-publication.md),
+  [ADR-0028](../0028-token-decides-public-access.md) and
+  [ADR-0029](../0029-owner-browser-full-access-on-public-listener.md).
+- **Amends on that branch:** [ADR-0005](../0005-sensitivity-and-access-ceiling.md),
+  [ADR-0011](../0011-single-user-instance.md), [ADR-0017](../0017-cli-and-mcp-transports.md),
+  [ADR-0020](../0020-direct-agent-writes.md) (it rejects caller attribution),
+  [ADR-0021](../0021-readable-note-ids.md) (quota per token), [ADR-0022](../0022-core-scope.md),
+  [ADR-0024](../0024-create-replay-from-git.md) (replay bound to the token),
+  [ADR-0031](../0031-usage-counters-and-live-activity.md) and the access, token and quota rules of
+  [the domain model](../../domain-model.md).
 
 ## Context
 
@@ -72,6 +72,9 @@ identity proxy or public entrance. The rest of Cérebro stays as it is, and `mai
     from the normalized name; the client repeats that header on later requests. The header is client input: the name
     before the dot is normalized again, with the same fallback. The server stores no session, and a restart changes
     nothing. A client that does not repeat it is `agent`.
+    If a supported client (Claude Code, Codex or VS Code) is found not to repeat the header, the service also
+    accepts `X-Cerebro-Client`, set in that client's configuration, as a source of the name, normalized the same
+    way and used when neither the envelope nor `initialize` gives one.
   - If a request carries more than one, the envelope wins over `initialize`, and both over the header.
 - A client that holds a session id may send `GET` and `DELETE`. The service answers them with 405 after
   authentication and does not count them.
