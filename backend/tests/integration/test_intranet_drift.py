@@ -10,6 +10,10 @@ import pytest
 
 SOURCE = Path(__file__).resolve().parents[2] / "src" / "cerebro"
 MIRRORED = {
+    # Mirrored by ``adapters/inbound/intranet_browser.py``.
+    "adapters/inbound/browser_api.py": "12227a22b0ab973209c2887c6f8a290ec03a6afece1284b4768b32b983daa39d",
+    # Mirrored by ``adapters/inbound/intranet_activity.py``.
+    "adapters/inbound/browser_activity.py": "548dee254e11c0aac59db334dfda4023e09eab8f36e4fb5b0c3b1e7ff74dddb8",
     # Mirrored by ``bootstrap/intranet.py``.
     "bootstrap/mcp.py": "6caa7753cd2422cf2cb6cb67735424c8cf2b3cdbf6f2726e104713d567be9d0b",
 }

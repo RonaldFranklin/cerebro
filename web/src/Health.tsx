@@ -15,7 +15,7 @@ interface HealthReport {
   issues: Finding[];
   checked_at: string;
   content: {revision: string | null; state: "clean" | "attention"};
-  listeners: {name: "private" | "public"; mcp_ceiling: string; browser_ceiling: string}[];
+  listeners: {name: "intranet"; mcp_ceiling: string; browser_ceiling: string}[];
   tokens: Token[];
   last_backup: {state: "recorded" | "never" | "unreadable"; completed_at: string | null; content_revision: string | null};
 }
@@ -92,7 +92,7 @@ function Ceiling({label, value}: {label: string; value: string}) {
 function Entrances({listeners}: {listeners: HealthReport["listeners"]}) {
   return <section className="health-entrances" aria-labelledby="entrances-title"><h2 id="entrances-title">Entrances</h2>
     <ul>{listeners.map(listener => <li key={listener.name}>
-      <h3>{listener.name === "private" ? "Private" : "Public"}</h3>
+      <h3>Intranet</h3>
       <Ceiling label="MCP ceiling" value={listener.mcp_ceiling}/>
       <Ceiling label="Owner browser" value={listener.browser_ceiling}/>
     </li>)}</ul>
