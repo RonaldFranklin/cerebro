@@ -40,6 +40,14 @@ def _copy(source: Path, destination: Path, *, optional: bool = False) -> None:
     destination.write_bytes(content)
 
 
+def _identity(path: Path) -> tuple[int, int, int] | None:
+    try:
+        info = os.lstat(path)
+    except FileNotFoundError:
+        return None
+    return info.st_ino, info.st_size, info.st_mtime_ns
+
+
 def has_token_records(database: Path) -> bool:
     """False when there is no database. Raises ``UnreadableState`` whenever the answer is in any doubt."""
     try:
@@ -48,14 +56,23 @@ def has_token_records(database: Path) -> bool:
         return False
     except OSError as error:
         raise UnreadableState(f"it cannot be inspected ({error.strerror})") from None
+    log = Path(f"{database}-wal")
     try:
-        with TemporaryDirectory(prefix="cerebro-check-") as directory:
+        workspace = TemporaryDirectory(prefix="cerebro-check-")
+    except OSError as error:
+        raise UnreadableState(f"no temporary directory can be used for the check ({error.strerror})") from None
+    try:
+        with workspace as directory:
             copy = Path(directory) / "state.sqlite"
+            before = _identity(database), _identity(log)
             _copy(database, copy)
-            _copy(Path(f"{database}-wal"), Path(f"{copy}-wal"), optional=True)
+            _copy(log, Path(f"{copy}-wal"), optional=True)
+            # A checkpoint between the two copies could move a row out of the log after the database was read.
+            if (_identity(database), _identity(log)) != before:
+                raise UnreadableState("it changed while being read: stop whatever else uses it")
             with contextlib.closing(sqlite3.connect(f"{copy.as_uri()}?mode=ro", uri=True)) as db:
                 if db.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
                     raise UnreadableState("it has an unknown schema version")
                 return bool(db.execute("SELECT EXISTS (SELECT 1 FROM tokens)").fetchone()[0])
     except (sqlite3.Error, OSError) as error:
-        raise UnreadableState(f"it cannot be read ({type(error).__name__})") from None
+        raise UnreadableState(f"it cannot be read or copied ({type(error).__name__})") from None

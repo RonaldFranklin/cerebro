@@ -242,6 +242,68 @@ def test_a_state_database_that_cannot_be_judged_stops_the_start(tmp_path: Path, 
     refused(start(instance), "state.sqlite")
 
 
+@pytest.mark.parametrize("changed", ["state.sqlite", "state.sqlite-wal"])
+def test_a_state_database_that_changes_during_the_check_stops_the_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, changed: str
+) -> None:
+    from cerebro.adapters.outbound.sqlite import standard_credentials
+
+    instance = make_instance(tmp_path)
+    build_container(instance.sample.settings)
+    copy = standard_credentials._copy
+
+    def interfere(source: Path, destination: Path, *, optional: bool = False) -> None:
+        copy(source, destination, optional=optional)
+        if source.name.endswith("-wal"):
+            with (instance.state / changed).open("ab") as stream:
+                stream.write(b"x")
+
+    monkeypatch.setattr(standard_credentials, "_copy", interfere)
+    with pytest.raises(ConfigurationError, match="changed while being read"):
+        check_intranet(["--config", str(instance.config)], environment())
+
+
+def test_an_unusable_temporary_directory_is_named_as_such(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    instance = make_instance(tmp_path)
+    build_container(instance.sample.settings)
+
+    def unusable(**options: str) -> None:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr("cerebro.adapters.outbound.sqlite.standard_credentials.TemporaryDirectory", unusable)
+    with pytest.raises(ConfigurationError, match="temporary directory"):
+        check_intranet(["--config", str(instance.config)], environment())
+
+
+def test_check_config_says_what_it_leaves_unchecked(tmp_path: Path) -> None:
+    instance = make_instance(tmp_path, marked=False)
+    done = subprocess.run(
+        [binary("cerebro"), "--config", str(instance.config), "--check-config"],
+        env=environment(),
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert done.returncode == 0
+    assert "intranet checks" in done.stderr
+
+
+def test_a_linked_mark_is_reported_by_init_content_too(tmp_path: Path) -> None:
+    instance = make_instance(tmp_path, marked=False)
+    (tmp_path / "target").touch()
+    instance.marker.symlink_to(tmp_path / "target")
+    # ``init-content`` verifies existing content, which has to be private.
+    instance.sample.root.chmod(0o700)
+    done = subprocess.run(
+        [binary("cerebro"), "--config", str(instance.config), "init-content"],
+        env=environment(),
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert MARKER in done.stderr, (done.returncode, done.stderr)
+
+
 @pytest.mark.parametrize(
     ("changes", "named"),
     [

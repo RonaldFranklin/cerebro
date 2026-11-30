@@ -2,7 +2,6 @@
 
 import ipaddress
 import os
-import stat
 from collections.abc import MutableMapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -12,7 +11,7 @@ from cerebro.adapters.inbound.cli import ArgumentParser
 from cerebro.adapters.inbound.input_limits import MAX_INPUT_BYTES
 from cerebro.adapters.outbound.sqlite.standard_credentials import UnreadableState, has_token_records
 from cerebro.application.use_cases.authenticate_static_token import InvalidStaticToken, check_static_token
-from cerebro.bootstrap.access_mode import INTRANET_MARKER
+from cerebro.bootstrap.access_mode import INTRANET_MARKER, marked_for_intranet
 from cerebro.bootstrap.container import STATE_FILE
 from cerebro.bootstrap.origins import parse_origin
 from cerebro.bootstrap.settings import ConfigurationError, Settings, load_settings
@@ -144,12 +143,7 @@ def _refuse_standard_credentials(state_dir: Path) -> None:
 
 
 def _require_mark(content_repo: Path) -> None:
-    git = content_repo / ".git"
-    try:
-        marked = stat.S_ISDIR(os.lstat(git).st_mode) and stat.S_ISREG(os.lstat(git / INTRANET_MARKER).st_mode)
-    except OSError:
-        marked = False
-    if not marked:
+    if not marked_for_intranet(content_repo):
         raise ConfigurationError(
             f"the content repository is not marked for intranet use (a regular file {INTRANET_MARKER} in its .git "
             f"directory): without a login every note in it would be open. For existing content, {_CONVERT}"

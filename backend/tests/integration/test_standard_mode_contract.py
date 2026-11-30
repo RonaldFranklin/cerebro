@@ -15,7 +15,11 @@ from pathlib import Path
 
 import pytest
 
+from cerebro.application.dto import IssueAgentTokenRequest
 from cerebro.bootstrap.browser import owner_credentials
+from cerebro.bootstrap.container import build_container
+from cerebro.domain.access import AccessCeiling, AccessContext, Scope
+from cerebro.domain.enums import Sensitivity
 from tests.integration.content_kit import SSH_ID, VAULT_ID, make_sample_repo
 from tests.integration.test_cli_bootstrap import SAMPLE, invoke
 from tests.integration.test_mcp_transports import reserve_ports, serving
@@ -25,14 +29,18 @@ INDEX = b"<html><head><title>fixture</title></head><body></body></html>"
 NOTE = f"/api/notes/{SSH_ID.value}"
 JSON = {"Content-Type": "application/json"}
 
+# What the standard deployment's tunnel adds to every request.
+CLOUDFLARE = {"Cf-Connecting-IP": "192.0.2.1", "Cf-Access-Jwt-Assertion": "synthetic.assertion"}
+
 DENIED = {"error": "Access denied."}
 INVALID = {"error": "Invalid request."}
 ANONYMOUS = {"error": "Authentication required."}
 
 
 class Standard:
-    def __init__(self, ports: dict[str, int]) -> None:
+    def __init__(self, ports: dict[str, int], token: str) -> None:
         self.ports = ports
+        self.token = token
 
     def origin(self, listener: str) -> str:
         return f"https://localhost:{self.ports[listener]}"
@@ -87,10 +95,17 @@ def standard(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Standard]:
     dist = root / "dist"
     dist.mkdir()
     (dist / "index.html").write_bytes(INDEX)
+    owner = AccessContext.for_owner(AccessCeiling(Sensitivity.RESTRICTED))
+    issued = build_container(sample.settings).use_cases.issue_agent_token.execute(
+        IssueAgentTokenRequest(
+            agent="contract", scopes=frozenset({Scope.READ}), ceiling=AccessCeiling(Sensitivity.INTERNAL)
+        ),
+        owner,
+    )
     with ExitStack() as reservation:
         private, public = reserve_ports(reservation, 2)
     with serving(config, private, public, extra=("--web-dist", str(dist))):
-        yield Standard({"private": private, "public": public})
+        yield Standard({"private": private, "public": public}, issued.secret)
 
 
 def check_headers(replied: dict[str, str]) -> None:
@@ -164,7 +179,7 @@ def test_the_request_rules_of_a_session(standard: Standard) -> None:
     check_headers(replied)
     assert set(json.loads(raw)) == {"core", "core_truncated", "core_words", "areas", "hubs"}
     # No request header of another mode is needed, and its refusals do not apply.
-    for extra in ({"Sec-Fetch-Site": "cross-site"}, {"Cf-Connecting-IP": "192.0.2.1"}, {"X-Cerebro-Request": "0"}):
+    for extra in ({"Sec-Fetch-Site": "cross-site"}, CLOUDFLARE, {"X-Cerebro-Request": "0"}):
         assert standard.send("private", "GET", "/api/overview", {**read, **extra})[0] == 200, extra
     without = {key: value for key, value in write.items() if key != "X-CSRF-Token"}
     draft = b'{"expected_hash":"' + b"0" * 64 + b'","note":{}}'
@@ -212,11 +227,12 @@ def test_the_health_report_names_both_listeners_and_no_mode(standard: Standard) 
         {"name": "private", "mcp_ceiling": "restricted", "browser_ceiling": "restricted"},
         {"name": "public", "mcp_ceiling": "internal", "browser_ceiling": "internal"},
     ]
-    assert report["tokens"] == []
+    assert [(row["client"], row["state"]) for row in report["tokens"]] == [("contract", "active")]
 
 
 def test_the_public_listener_stays_lower(standard: Standard) -> None:
     read, write = standard.login("public")
+    assert standard.send("public", "GET", "/api/overview", {**read, **CLOUDFLARE})[0] == 200
     assert json.loads(standard.send("public", "GET", "/api/session", read)[2])["ceiling"] == "internal"
     assert standard.send("public", "GET", f"/api/notes/{VAULT_ID.value}", read)[0] == 404
     for method, path, headers in [
@@ -248,6 +264,20 @@ def test_hosts_origins_the_page_and_mcp(standard: Standard, listener: str) -> No
     for method in ("GET", "POST", "DELETE"):
         status, replied, _ = standard.send(listener, method, "/mcp", {"Authorization": "Bearer " + "a" * 64})
         assert (status, replied["www-authenticate"]) == (401, "Bearer"), method
+
+
+@pytest.mark.parametrize("listener", ["private", "public"])
+def test_an_agent_is_served_through_the_tunnel(standard: Standard, listener: str) -> None:
+    headers = {
+        **JSON,
+        **CLOUDFLARE,
+        "Accept": "application/json, text/event-stream",
+        "Authorization": "Bearer " + standard.token,
+    }
+    call = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "cerebro_overview", "arguments": {}}}
+    status, _, raw = standard.send(listener, "POST", "/mcp", headers, json.dumps(call).encode())
+    assert status == 200
+    assert "core" in json.loads(raw)["result"]["structuredContent"]
 
 
 def test_the_owner_commands() -> None:
