@@ -1,5 +1,9 @@
 # Cérebro
 
+> **Intranet edition** (branch `edition/intranet`): one fixed token, no web login, for a closed internal network.
+> **Install it with [docs/intranet/README.md](docs/intranet/README.md).** The text below describes the upstream
+> edition.
+
 **One brain for all your AI agents.**
 
 Cérebro is a self-hosted, single-user knowledge base built for AI agents first and humans second. You keep your

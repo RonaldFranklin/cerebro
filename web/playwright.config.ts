@@ -23,6 +23,10 @@ const removed = [
   "saving waits for the checks and stays blocked while one fails, broken links included",
   // Private and public entrances.
   "health shows the server's check time, the content revision and each entrance",
+  // The agent token table, replaced by activity per client.
+  "active tokens are listed with their use, revoked ones stay collapsed",
+  "an expired group appears only when there is one, and unknown use is said plainly",
+  "an instance without tokens says so",
 ];
 
 export default defineConfig({

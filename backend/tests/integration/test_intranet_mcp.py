@@ -5,6 +5,7 @@ import contextlib
 import http.client
 import json
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -26,6 +27,7 @@ from cerebro.adapters.outbound.sqlite.usage import SqliteUsageCounters
 from cerebro.application.activity import FollowActivityRequest
 from cerebro.application.use_cases.authenticate_static_token import AuthenticateStaticToken
 from cerebro.bootstrap.container import build_container
+from cerebro.bootstrap.intranet import MAX_CONCURRENCY
 from cerebro.bootstrap.observe import ObservedRead
 from cerebro.domain.access import AccessCeiling, AccessContext
 from cerebro.domain.enums import Sensitivity
@@ -37,7 +39,7 @@ from tests.integration.content_kit import (
     make_sample_repo,
 )
 from tests.integration.test_cli_bootstrap import SAMPLE
-from tests.integration.test_mcp_transports import call, free_port
+from tests.integration.test_mcp_transports import call, free_port, post
 from tests.integration.test_mcp_write import CREATE
 
 SERVER = str(Path(sys.executable).with_name("cerebro-intranet"))
@@ -286,10 +288,46 @@ def test_activity_names_the_client(tmp_path: Path) -> None:
     assert [(event.agent, event.verb) for event in subscription.take()] == [("codex", "read")]
 
 
-def test_importing_the_edition_reaches_no_removed_adapter() -> None:
-    code = "import sys, cerebro.bootstrap.intranet; print('\\n'.join(sys.modules))"
+@pytest.mark.parametrize("entry_point", ["cerebro.bootstrap.intranet", "cerebro.bootstrap.cli"])
+def test_importing_an_entry_point_reaches_no_removed_adapter(entry_point: str) -> None:
+    code = f"import sys, {entry_point}; print('\\n'.join(sys.modules))"
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True, timeout=30)
     removed = {"cli_tokens", "cli_owner", "browser_api", "browser_activity", "mcp_stdio"}
     loaded = set(done.stdout.split())
     assert not loaded & {f"cerebro.adapters.inbound.{name}" for name in removed}
     assert "cerebro.bootstrap.mcp" not in loaded
+
+
+def test_request_limits_of_the_upstream_transport_are_kept(tmp_path: Path) -> None:
+    sample, config = instance(tmp_path)
+    overview = call("cerebro_overview", {})
+    with serving(config) as port:
+        for status, kwargs in [
+            (400, {"Origin": "http://localhost"}),
+            (404, {"Last_Event_ID": "1"}),
+        ]:
+            assert request(port, "POST", overview, **kwargs)[0] == status
+        assert post(port, TOKEN, overview, path="/mcp?access_token=x")[0] == 400
+        assert request(port, "POST", b"x" * 65537)[0] == 413
+        assert request(port, "POST", b"{not json")[0] == 400
+        status, _, body = request(port, "POST", call("cerebro_search", {"query": "é" * 513}))
+        assert status == 400
+        assert "query must be a string" in json.loads(body)["error"]["message"]
+        assert request(port, "POST", overview, secret=OTHER)[0] == 401
+        assert request(port, "POST", overview)[0] == 200
+    summary = SqliteUsageCounters(sample.settings.state_dir / "usage.sqlite").summary(datetime.now(UTC))
+    assert summary is not None
+    # Authenticated requests are counted once each; refused credentials and oversized bodies never.
+    assert {name: sum(usage.hourly) for name, usage in summary.items()} == {"agent": 6}
+
+
+def test_a_connection_flood_gets_503_and_the_service_recovers(tmp_path: Path) -> None:
+    _, config = instance(tmp_path)
+    with serving(config) as port:
+        with contextlib.ExitStack() as stack:
+            for _ in range(MAX_CONCURRENCY):
+                stack.enter_context(socket.create_connection(("127.0.0.1", port), timeout=5))
+            time.sleep(0.2)
+            assert request(port, "GET", secret=None)[0] == 503
+        time.sleep(0.2)
+        assert request(port, "GET", secret=None)[0] == 401

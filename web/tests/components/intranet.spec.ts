@@ -149,3 +149,30 @@ test("a browser without the clipboard, as over plain HTTP, says the id was not c
   await page.getByRole("button", {name: "Copy note id"}).click();
   await expect(page.getByText("The note id could not be copied.")).toBeVisible();
 });
+
+test("health lists the clients and their recent use, without token columns", async ({page}) => {
+  await workspace(page);
+  const report = {ok: true, notes_checked: 4, search_index_checked: true, issues: [],
+    checked_at: "2026-11-30T08:31:00+00:00", content: {revision: "0123456789".repeat(4), state: "clean"},
+    last_backup: {state: "never", completed_at: null, content_revision: null},
+    listeners: [{name: "intranet", mcp_ceiling: "restricted", browser_ceiling: "restricted"}],
+    tokens: [{client: "claude-code", ceiling: "restricted", scopes: ["core", "read", "write"], state: "active",
+      usage_known: true, last_used: "2026-11-30T08:30:30+00:00", activity: [...Array(23).fill(0), 3]}] as object[]};
+  await page.route("**/api/health", route => route.fulfill({json: report}));
+  await page.goto("/health");
+  const table = page.getByRole("table", {name: "Clients"});
+  await expect(table.getByRole("columnheader")).toHaveText(["Client", "Last used", "Activity · 24 h"]);
+  await expect(table.getByRole("rowheader")).toHaveText(["claude-code"]);
+  await expect(table).toContainText("now");
+  await expect(table).toContainText("3 requests");
+  await expect(page.getByText("Agent tokens")).toHaveCount(0);
+  await page.setViewportSize({width: 360, height: 780});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  report.tokens = [];
+  await page.getByRole("button", {name: "Refresh report"}).click();
+  await expect(page.getByText("No client has connected yet.")).toBeVisible();
+  report.tokens = [{client: "agent", ceiling: "restricted", scopes: [], state: "active", usage_known: false,
+    last_used: null, activity: []}];
+  await page.getByRole("button", {name: "Refresh report"}).click();
+  await expect(page.getByText("Client activity is unavailable.")).toBeVisible();
+});

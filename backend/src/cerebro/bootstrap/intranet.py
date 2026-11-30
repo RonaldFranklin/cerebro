@@ -31,6 +31,7 @@ from cerebro.adapters.inbound.mcp_tools import MCPTools
 from cerebro.adapters.inbound.read_views import ListenerCeilings
 from cerebro.application.browser import BrowserBinding
 from cerebro.application.use_cases.authenticate_static_token import AuthenticateStaticToken, InvalidStaticToken
+from cerebro.application.use_cases.client_activity import ClientActivity
 from cerebro.bootstrap.container import build_container
 from cerebro.bootstrap.diagnostics import owner_message
 from cerebro.bootstrap.observe import ObservedRead, ObservedWrite, bind_on_startup
@@ -127,7 +128,7 @@ def serve() -> int:
                 get_neighbors=cases.get_neighbors,
                 get_graph=cases.get_graph,
                 health_report=cases.health_report,
-                token_activity=cases.token_activity,
+                token_activity=ClientActivity(container.usage, container.clock),
                 listeners=(ListenerCeilings(name="intranet", mcp=_CEILING, browser=_CEILING),),
             )
             api = intranet_browser_api(origin)

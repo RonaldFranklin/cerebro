@@ -4,15 +4,11 @@ import os
 import sys
 
 from cerebro.adapters.inbound.cli import parse_arguments, run_read_command
-from cerebro.adapters.inbound.cli_owner import set_owner_password
-from cerebro.adapters.inbound.cli_tokens import run_token_command
-from cerebro.application.browser import ProvisionOwnerPassword
 from cerebro.application.dto import ReadNoteRequest, RebuildIndexRequest, SearchNotesRequest
 from cerebro.application.errors import (
     NoteNotFound,
     SectionNotFound,
 )
-from cerebro.bootstrap.browser import owner_credentials
 from cerebro.bootstrap.container import build_container
 from cerebro.bootstrap.diagnostics import owner_message
 from cerebro.bootstrap.init_content import InitializationError, initialize_content
@@ -30,18 +26,8 @@ def main() -> int:
         if options.command == "init-content":
             initialize_content(settings)
             return 0
-        if options.command == "owner-password":
-            return set_owner_password(ProvisionOwnerPassword(owner_credentials(settings)).execute)
         container = build_container(settings)
         ctx = AccessContext.for_owner(AccessCeiling(Sensitivity.RESTRICTED))
-        if options.command == "token":
-            return run_token_command(
-                options.request,
-                ctx,
-                issue=container.use_cases.issue_agent_token,
-                list_tokens=container.use_cases.list_agent_tokens,
-                revoke=container.use_cases.revoke_agent_token,
-            )
         if isinstance(options.request, (SearchNotesRequest, ReadNoteRequest)):
             container.start()
         elif isinstance(options.request, RebuildIndexRequest):

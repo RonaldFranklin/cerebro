@@ -1,0 +1,44 @@
+# Intranet edition (docs/intranet/README.md). One service, one port. For an internal network only.
+name: ${COMPOSE_PROJECT_NAME:-cerebro-intranet}
+
+services:
+  cerebro:
+    build: ../..
+    image: cerebro-intranet:local
+    user: "${SERVICE_UID:?set SERVICE_UID}:${SERVICE_GID:?set SERVICE_GID}"
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      CEREBRO_TOKEN: "${CEREBRO_TOKEN:?set CEREBRO_TOKEN, for example with: openssl rand -hex 32}"
+      CEREBRO_ORIGIN: "${CEREBRO_ORIGIN:?set CEREBRO_ORIGIN to the URL people open}"
+      CEREBRO_CONTENT_DIR: /data/content/repo
+      CEREBRO_STATE_DIR: /data/state
+      CEREBRO_INDEX_DIR: /data/index
+      CEREBRO_KEY_FILE: /data/secrets/fernet.key
+      CEREBRO_GIT_NAME: "${CEREBRO_GIT_NAME:?set the Git commit name}"
+      CEREBRO_GIT_EMAIL: "${CEREBRO_GIT_EMAIL:?set the Git commit email}"
+      CEREBRO_WRITES_PER_HOUR: "${CEREBRO_WRITES_PER_HOUR:-60}"
+    ports:
+      - "${CEREBRO_BIND_ADDRESS:-127.0.0.1}:${CEREBRO_PUBLISH_PORT:-8765}:8765"
+    volumes:
+      - type: bind
+        source: ${DATA_DIR:?set DATA_DIR to the data directory}/content
+        target: /data/content
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${DATA_DIR}/state
+        target: /data/state
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${DATA_DIR}/index
+        target: /data/index
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${DATA_DIR}/secrets
+        target: /data/secrets
+        read_only: true
+        bind: {create_host_path: false}
