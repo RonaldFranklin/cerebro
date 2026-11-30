@@ -19,12 +19,22 @@ case "$*" in
 esac
 """
 _GIT = """#!/usr/bin/env bash
-printf 'abc123\\trefs/heads/topic\\n'
+case "$1" in
+  ls-remote) printf 'abc123\\trefs/heads/topic\\n' ;;
+  fetch) exit "${FAKE_FETCH:-0}" ;;
+  ls-tree) [[ -z "$FAKE_MARKED" ]] || echo "$FAKE_MARKED" ;;
+esac
 """
 
 
 def run(
-    tmp_path: Path, *args: str, base: str = "edition/example", check: str = "pass", later_base: str | None = None
+    tmp_path: Path,
+    *args: str,
+    base: str = "edition/example",
+    check: str = "pass",
+    later_base: str | None = None,
+    marked: str = "",
+    fetch: int = 0,
 ) -> tuple[int, list[str]]:
     for name, body in (("gh", _GH), ("git", _GIT)):
         tool = tmp_path / name
@@ -37,6 +47,8 @@ def run(
         "FAKE_LOG": str(log),
         "FAKE_BASE": base,
         "FAKE_CHECK": check,
+        "FAKE_MARKED": marked,
+        "FAKE_FETCH": str(fetch),
         "FAKE_LATER_BASE": base if later_base is None else later_base,
     }
     done = subprocess.run(["bash", str(SCRIPT), *args], env=env, capture_output=True, timeout=30, check=False)
@@ -68,5 +80,25 @@ def test_other_arguments_are_refused(tmp_path: Path, args: tuple[str, ...]) -> N
 @pytest.mark.parametrize("args", [("7",), ("7", "--merge")])
 def test_a_failing_check_merges_nothing(tmp_path: Path, args: tuple[str, ...]) -> None:
     status, merges = run(tmp_path, *args, check="fail")
+    assert status != 0
+    assert merges == []
+
+
+@pytest.mark.parametrize("marker", ["EDITION-INTRANET", "docs/adr/intranet"])
+def test_an_edition_tree_is_never_merged_into_main(tmp_path: Path, marker: str) -> None:
+    assert run(tmp_path, "7", base="main", marked=marker) == (2, [])
+
+
+def test_a_base_retargeted_to_main_does_not_carry_an_edition_into_it(tmp_path: Path) -> None:
+    assert run(tmp_path, "7", later_base="main", marked="EDITION-INTRANET") == (2, [])
+
+
+def test_an_edition_tree_merges_into_its_own_branch(tmp_path: Path) -> None:
+    status, merges = run(tmp_path, "7", marked="EDITION-INTRANET")
+    assert (status, len(merges)) == (0, 1)
+
+
+def test_nothing_merges_into_main_when_the_head_cannot_be_inspected(tmp_path: Path) -> None:
+    status, merges = run(tmp_path, "7", base="main", fetch=1)
     assert status != 0
     assert merges == []

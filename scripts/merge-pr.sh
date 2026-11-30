@@ -15,6 +15,17 @@ refuse_main() {
   base="$(gh pr view "$pr" --json baseRefName -q .baseRefName)"
   [[ -n "$base" && "$base" != "main" ]] || { echo "error: --merge is not allowed into main" >&2; exit 2; }
 }
+# A check result can be older than the pull request's current base, and a pull request can edit its own workflow.
+# So the tree to be merged into main is also inspected here for the files that mark an edition branch.
+refuse_edition() {
+  local base marked
+  base="$(gh pr view "$pr" --json baseRefName -q .baseRefName)"
+  [[ -n "$base" ]] || { echo "error: cannot read the base branch" >&2; exit 2; }
+  [[ "$base" == "main" ]] || return 0
+  git fetch --quiet origin "$1" && marked="$(git ls-tree --name-only "$1" -- EDITION-INTRANET docs/adr/intranet)" \
+    || { echo "error: cannot inspect the head of the pull request" >&2; exit 1; }
+  [[ -z "$marked" ]] || { echo "error: an edition branch is never merged into main" >&2; exit 2; }
+}
 if (( $# > 1 )); then
   [[ $# -eq 2 && "$2" == "--merge" ]] || { echo "$usage" >&2; exit 2; }
   method=(--merge)
@@ -50,6 +61,7 @@ gh pr checks "$pr" | awk -F'\t' '$2 != "pass" && $2 != "skipping" { bad=1 } END 
 for attempt in 1 2 3 4; do
   # The base can be changed while the checks run; read it again right before merging.
   [[ "${method[0]}" != "--merge" ]] || refuse_main
+  refuse_edition "$pr_head"
   if gh pr merge "$pr" "${method[@]}" --match-head-commit "$pr_head"; then
     echo "merged PR $pr at $pr_head"
     exit 0
