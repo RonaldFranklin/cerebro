@@ -33,5 +33,6 @@
 | [0029](0029-owner-browser-full-access-on-public-listener.md) | The owner can opt in to full browser access on the public listener | accepted |
 | [0030](0030-backup-status-record.md) | The backup job leaves a status record that Health reads | accepted |
 | [0031](0031-usage-counters-and-live-activity.md) | Token usage counters and the owner's live activity channel | accepted |
+| [0032](0032-intranet-edition.md) | Intranet edition: single static token, no browser authentication (branch `edition/intranet` only) | proposed |
 
 New decisions: copy [`0000-template.md`](0000-template.md), use the next number, add it to this table.
