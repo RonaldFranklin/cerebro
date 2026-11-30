@@ -19,6 +19,7 @@ case "$*" in
 esac
 """
 _GIT = """#!/usr/bin/env bash
+echo "git $*" >> "$FAKE_LOG"
 case "$1" in
   ls-remote) printf 'abc123\\trefs/heads/topic\\n' ;;
   fetch) exit "${FAKE_FETCH:-0}" ;;
@@ -102,3 +103,10 @@ def test_nothing_merges_into_main_when_the_head_cannot_be_inspected(tmp_path: Pa
     status, merges = run(tmp_path, "7", base="main", fetch=1)
     assert status != 0
     assert merges == []
+
+
+def test_the_head_that_is_merged_is_the_one_inspected_for_both_markers(tmp_path: Path) -> None:
+    assert run(tmp_path, "7", base="main")[0] == 0
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert "git fetch --quiet origin abc123" in calls
+    assert "git ls-tree --name-only abc123 -- EDITION-INTRANET docs/adr/intranet" in calls

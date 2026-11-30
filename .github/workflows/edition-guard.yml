@@ -1,0 +1,37 @@
+# The intranet edition (branch edition/intranet, no web login) must never reach main. Separate from ci.yml, so that
+# a change of base branch can run it again ("edited") without restarting the whole CI on every description edit.
+name: Edition guard
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: edition-guard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  edition-guard:
+    name: Edition guard
+    if: github.base_ref == 'main' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Refuse the files that mark an edition
+        run: |
+          found=0
+          for path in docs/adr/intranet EDITION-INTRANET; do
+            if [[ -e "$path" || -L "$path" ]]; then
+              echo "::error::$path belongs to the intranet edition and must not reach main"
+              found=1
+            fi
+          done
+          exit "$found"

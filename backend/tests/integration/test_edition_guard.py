@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-WORKFLOW = Path(__file__).resolve().parents[3] / ".github" / "workflows" / "ci.yml"
+WORKFLOW = Path(__file__).resolve().parents[3] / ".github" / "workflows" / "edition-guard.yml"
 
 
 def guard() -> tuple[str, str]:
@@ -21,6 +21,13 @@ def run(directory: Path) -> int:
 
 def test_the_guard_applies_to_main_only() -> None:
     assert guard()[0] == "github.base_ref == 'main' || github.ref == 'refs/heads/main'"
+
+
+def test_a_change_of_base_runs_the_guard_again() -> None:
+    # YAML 1.1 reads the key ``on`` as a boolean.
+    triggers = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))[True]
+    assert "edited" in triggers["pull_request"]["types"]
+    assert triggers["push"] == {"branches": ["main"]}
 
 
 def test_a_tree_without_markers_passes(tmp_path: Path) -> None:
