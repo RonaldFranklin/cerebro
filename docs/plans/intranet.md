@@ -1,8 +1,8 @@
 # Plan: intranet edition
 
 Decision record: [ADR I-0001](../adr/intranet/I-0001-intranet-edition.md). Branch: `edition/intranet`,
-created from `main` at `3be032d`. Status: steps 1 to 3 are implemented; step
-4 is planned. Until step 4, the edition runs through `cerebro-intranet` while the upstream entry points still exist.
+created from `main` at `3be032d`. Status: steps 1 to 4 are implemented; the
+checks listed as pending in section 5 remain. Installation and maintenance: [the edition README](../intranet/README.md).
 
 ## 1. Rules of the branch
 
@@ -51,12 +51,16 @@ upstream parser accepts `https` only. Behind a reverse proxy the original `Host`
 `browser_activity.py` and `bootstrap/mcp.py`, parts of which are copied into the composition). A merge that changes
 one fails until someone ports the change and updates the hash.
 
-**Upstream tests.** Tests of removed behaviour are excluded from collection in new `conftest.py` files (and Playwright
-`testIgnore`), each exclusion with its reason, so upstream test files stay unedited. Where a file mixes removed and
-retained behaviour, the retained cases are covered by edition tests before the file is excluded. In `web/`, component
-tests of removed behaviour are excluded by title in `playwright.config.ts` and covered by `intranet.spec.ts`; the
-end-to-end run covers every screen from `tests/e2e/intranet/`, since every upstream spec signs in. Only tests of removed
-entry points are excluded: tests of use cases that stay in the tree keep running, so the coverage gate holds.
+**Upstream tests.** Upstream test files stay unedited. Backend tests that start a removed entry point or run a removed
+command are left out in `tests/integration/conftest.py`, each with its reason; tests of use cases that stay in the tree
+keep running, so the coverage gate holds. What still applies from the excluded tests is covered by `test_intranet_*`.
+The upstream Compose, backup and environment example tests keep running against the upstream files, which stay in the
+tree unused. In `web/`, component tests of removed behaviour are excluded by title in `playwright.config.ts` and
+covered by `intranet.spec.ts`; the end-to-end run covers every screen from `tests/e2e/intranet/`, since every upstream
+spec signs in.
+
+**Deployment.** `deploy/intranet/` holds the Compose model and environment example. `scripts/intranet-smoke.sh` runs
+the command blocks of the install guide against Docker, in the CI job `Intranet container`.
 
 ## 3. Configuration
 
@@ -97,22 +101,5 @@ run, which needs its graphical interface: add the server, create a note and chec
 
 ## 6. Bringing `main` into the edition
 
-```bash
-git fetch origin
-git switch -c intranet/sync-YYYY-MM-DD origin/edition/intranet
-git merge origin/main        # resolve, then run every quality gate
-git push -u origin HEAD
-gh pr create --base edition/intranet
-```
-
-A sync pull request must be merged with a **merge commit**. A squash would drop the link to `main` and bring the same
-conflicts back on the next sync. `scripts/merge-pr.sh` squashes by default. A separate pull request to `main` adds a
-`--merge` option with the same green-check guarantees (approved by the owner). Until it reaches this branch, the owner
-merges sync pull requests with a merge commit once `gh pr checks <n> --watch` shows every check green.
-
-The diff of a sync pull request holds all of `main`'s changes, already reviewed there. Its review covers the conflict
-resolutions (`git show --remerge-diff` on the merge commit) and every drift guard update.
-
-Files expected to conflict: `AGENTS.md`, `README.md`, `.env.example`, `.github/workflows/ci.yml`, `Dockerfile`,
-`backend/pyproject.toml`, `adapters/inbound/cli.py`, `bootstrap/cli.py` and, in `web/`,
-`src/main.tsx`, `src/api.ts`, `src/Shell.tsx`, `src/Health.tsx`, `src/TokenTable.tsx` and the test configuration.
+See [the edition README](../intranet/README.md#bringing-main-into-the-edition). A separate pull request to `main` adds
+the `--merge` option to `scripts/merge-pr.sh` (approved by the owner).

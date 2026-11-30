@@ -14,7 +14,7 @@ const moment = new Intl.DateTimeFormat("en-CA", {year: "numeric", month: "2-digi
   minute: "2-digit", hourCycle: "h23"});
 const NOW = 2 * 60_000;
 
-function LastUsed({token, checkedAt}: {token: Token; checkedAt: string}) {
+export function LastUsed({token, checkedAt}: {token: Token; checkedAt: string}) {
   if (!token.usage_known) return <>Unavailable</>;
   if (!token.last_used) return <>Never</>;
   const used = new Date(token.last_used);
@@ -24,7 +24,7 @@ function LastUsed({token, checkedAt}: {token: Token; checkedAt: string}) {
     {now ? "now" : moment.format(used).replace(",", "")}</time>;
 }
 
-function Activity({counts}: {counts: number[]}) {
+export function Activity({counts}: {counts: number[]}) {
   const total = counts.reduce((sum, count) => sum + count, 0);
   const highest = Math.max(1, ...counts);
   const points = counts.map((count, hour) => `${hour * 5},${22 - count / highest * 20}`).join(" ");
