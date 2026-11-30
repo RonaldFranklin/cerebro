@@ -60,7 +60,7 @@ covered by `intranet.spec.ts`; the end-to-end run covers every screen from `test
 spec signs in.
 
 **Deployment.** `deploy/intranet/` holds the Compose model and environment example. `scripts/intranet-smoke.sh` runs
-the documented install commands against Docker, in the CI job `Intranet container`.
+the command blocks of the install guide against Docker, in the CI job `Intranet container`.
 
 ## 3. Configuration
 

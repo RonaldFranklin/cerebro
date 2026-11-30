@@ -11,8 +11,9 @@ One Cérebro instance for a closed internal network. Agents connect with a URL a
 
 This is the branch `edition/intranet`. It is never merged into `main`; see
 [bringing `main` into the edition](#bringing-main-into-the-edition). The root [README](../../README.md) and
-`docs/deploy.md` describe the upstream edition: its tokens, password, two listeners and `deploy/compose.yaml` do not
-apply here.
+`docs/deploy.md` describe the upstream edition: its tokens, password and two listeners do not apply here. Neither do
+the files in `deploy/` outside `deploy/intranet/`, nor the steps of `CONTRIBUTING.md` that run a local instance (its
+quality gates do apply).
 
 ## Install with Docker Compose
 
@@ -36,14 +37,15 @@ generate the token:
 ```bash
 env_file="$CEREBRO_HOME/cerebro.env"
 (umask 077; test ! -e "$env_file" &&
- sed -e "s|^CEREBRO_TOKEN=.*|CEREBRO_TOKEN=$(openssl rand -hex 32)|" \
-     -e "s|^DATA_DIR=.*|DATA_DIR=$CEREBRO_HOME/data|" \
+ sed -e '/^CEREBRO_TOKEN=/d' -e "s|^DATA_DIR=.*|DATA_DIR=$CEREBRO_HOME/data|" \
      -e "s|^SERVICE_UID=.*|SERVICE_UID=$(id -u)|" -e "s|^SERVICE_GID=.*|SERVICE_GID=$(id -g)|" \
-     deploy/intranet/.env.example > "$env_file")
+     deploy/intranet/.env.example > "$env_file" &&
+ printf 'CEREBRO_TOKEN=%s\n' "$(openssl rand -hex 32)" >> "$env_file")
 dc() { docker compose --env-file "$CEREBRO_HOME/cerebro.env" -f deploy/intranet/compose.yaml "$@"; }
 ```
 
-Then edit `$CEREBRO_HOME/cerebro.env`:
+Variables exported in your shell override the file, so do not export names it defines. Then edit
+`$CEREBRO_HOME/cerebro.env`:
 
 | Variable | Set it to |
 |---|---|
@@ -55,6 +57,9 @@ Then edit `$CEREBRO_HOME/cerebro.env`:
 The service refuses to start when `CEREBRO_TOKEN` is missing or shorter than 32 characters. To change the token,
 edit the file, run `dc up -d` and update every client. There is no way to revoke a single client. The token is visible
 to whoever can read this file or inspect the container.
+
+Ports that Docker publishes bypass host firewalls such as `ufw` and `firewalld`: the bind address is what limits who
+reaches the service.
 
 ### 3. Build and initialize
 
@@ -121,6 +126,9 @@ activity streams, without reading them.
 
 ## Connect clients
 
+If your proxy's certificate comes from an internal authority, each client machine must trust it (some clients need
+their own setting, such as `NODE_EXTRA_CA_CERTS` for programs that run on Node).
+
 Every client needs the same two things: `<CEREBRO_ORIGIN>/mcp` and the token. Give each person the token through your
 password manager, and keep it out of repositories. Replace `https://cerebro.internal.example` below.
 
@@ -162,7 +170,8 @@ The last option keeps credential-named variables out of the commands Codex runs.
 
 ### VS Code
 
-Run **MCP: Open User Configuration** and add the server. VS Code asks for the token once and stores it encrypted.
+This configuration has not yet been run against the edition (the other two clients have). Run **MCP: Open User
+Configuration** and add the server. VS Code asks for the token once and stores it encrypted.
 
 ```json
 {
@@ -211,7 +220,7 @@ start; if the older release refuses the state, restore the backup.
 
 ## Bringing `main` into the edition
 
-Only maintainers do this. Fixes and features reach the edition by merging `main` into it, never the other way.
+Maintainers do this. Fixes and features reach the edition by merging `main` into it, never the other way.
 
 ```bash
 git fetch origin
@@ -222,8 +231,9 @@ gh pr create --base edition/intranet
 ```
 
 Merge that pull request with a **merge commit**, never a squash: a squash drops the link to `main` and brings the same
-conflicts back next time. Use `scripts/merge-pr.sh <n> --merge` once the branch has that option; until then, merge by
-hand after `gh pr checks <n> --watch` shows every check green. Review the conflict resolutions
+conflicts back next time. Use `scripts/merge-pr.sh <n> --merge` once the branch has that option. Until then **the
+owner** merges it with a merge commit, after `gh pr checks <n> --watch` shows every check green: an agent stops and
+hands the pull request over. Review the conflict resolutions
 (`git show --remerge-diff` on the merge commit) and every change listed below; the rest was reviewed on `main`.
 
 ### Files that usually conflict

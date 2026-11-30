@@ -1,6 +1,6 @@
 """The intranet edition's image, Compose model and published environment example (ADR I-0001).
 
-``scripts/intranet-smoke.sh`` runs the documented commands against Docker in CI.
+``scripts/intranet-smoke.sh`` runs the install guide's command blocks against Docker in CI.
 """
 
 import shlex
