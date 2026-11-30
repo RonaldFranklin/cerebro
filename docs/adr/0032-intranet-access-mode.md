@@ -2,8 +2,8 @@
 
 - **Status:** proposed
 - **Date:** 2026-11-30
-- **Supersedes:** ADR I-0001 of the branch `edition/intranet` (the intranet *edition*), whose content this record turns
-  into a mode of the one application.
+- **Supersedes:** ADR I-0001 of the branch `edition/intranet` (the intranet *edition*; its tip will be kept under the
+  tag `archive/edition-intranet`), whose content this record turns into a mode of the one application.
 - **Amends, in intranet mode only:** [ADR-0005](0005-sensitivity-and-access-ceiling.md),
   [ADR-0010](0010-network-access.md), [ADR-0011](0011-single-user-instance.md),
   [ADR-0017](0017-cli-and-mcp-transports.md), [ADR-0019](0019-owner-browser-api.md),
@@ -12,8 +12,8 @@
   [ADR-0024](0024-create-replay-from-git.md) (replay bound to the token),
   [ADR-0027](0027-container-loopback-publication.md), [ADR-0028](0028-token-decides-public-access.md),
   [ADR-0029](0029-owner-browser-full-access-on-public-listener.md),
-  [ADR-0031](0031-usage-counters-and-live-activity.md) and the access, token and quota rules of
-  [the domain model](../domain-model.md).
+  [ADR-0031](0031-usage-counters-and-live-activity.md), the access, token and quota rules of
+  [the domain model](../domain-model.md) and the single-user premise of [the vision](../vision.md).
 
 ## Context
 
@@ -48,15 +48,27 @@ never prints a secret:
 - no setting of the standard access model is given: the options `--host`, `--private-port`, `--private-origin`,
   `--enable-public`, `--public-port`, `--public-origin`, `--public-ceiling` and `--public-browser-ceiling` (even with
   their default values), and the variable `CEREBRO_PRIVATE_PORT`;
-- the state directory holds no owner password verifier and no agent token that is neither revoked nor expired. Either
-  one marks an instance set up for the standard mode, which must not lose its authentication through a changed
-  variable. The error says what to remove, or to use a separate state directory.
+- the state directory holds no owner password verifier and no agent token record, revoked and expired ones included;
+- the content repository is marked for intranet use: a file `cerebro-intranet` in its `.git` directory, which is never
+  committed. `cerebro init-content` run in intranet mode marks the repository it creates and never one that exists.
+  Content set up for the standard mode is converted only by the operator creating that file, as the guide describes.
+  The standard mode neither writes nor reads it.
+
+The last two keep a standard instance from losing its authentication through changed variables, including a switch to
+an empty state directory beside the same content and key. Their errors name what was found and send the operator to the
+conversion steps of the guide; they never suggest another directory. All checks run before anything listens, read
+only: a refused start creates and changes nothing.
 
 The application has no setting of its own for Cloudflare or Cloudflare Access. Those live in the standard deployment,
 which configures the application through the refused listener options.
 
-The options `--config`, `--web-dist` and `--container` are accepted. `CEREBRO_HOST` and `--container` exclude each
-other.
+The options `--config`, `--web-dist` and `--container` are accepted. A listed option is refused when it appears on the
+command line, and a variable when it is present, even empty. `CEREBRO_HOST` and `--container` exclude each other.
+
+### One image
+
+The container image serves both modes. It no longer sets `CEREBRO_PRIVATE_PORT` (the application's default is the same
+8765), and its healthcheck probes `/mcp` on the port of the configured mode. A standard instance behaves as before.
 
 ### Threat model of the intranet mode
 
@@ -73,13 +85,18 @@ other.
   (size, concurrency and write-rate bounds).
 - **Not defended:** a malicious or compromised host on the network, and anyone observing plain HTTP traffic, who can
   read the token and every note. HTTPS through an internal reverse proxy is recommended.
+- **Not defended either:** anything that carries the listener beyond the network: a tunnel, a public reverse proxy, a
+  `tailscale serve` or Funnel mapping left from a standard deployment. Cérebro cannot see what forwards to it. As a
+  safeguard only, a request carrying `Cf-Connecting-IP` or `Cf-Access-Jwt-Assertion` is refused in intranet mode; such a
+  header never grants or selects anything. Nor is detected an operator who marks standard content for intranet use.
 - **Residual on plain HTTP:** browsers send Fetch Metadata only to secure contexts, so a web page a network user
   visits can open live activity streams it cannot read and hold all the stream slots. Only live activity is lost.
 
 ### One listener
 
 - One HTTP listener, at the ceiling `restricted`, serves `/mcp` and the web UI. `CEREBRO_HOST` (numeric, default
-  `127.0.0.1`; `--container` binds all the container's interfaces) and `CEREBRO_PORT` (default 8765) place it.
+  `127.0.0.1`; `--container` binds all the container's interfaces) and `CEREBRO_PORT` (default 8770, apart from the
+  standard ports, so that an old forwarding rule does not reach it) place it.
 - Any bind address is accepted. The operator is responsible for exposing it to the internal network only, and Cérebro
   cannot verify that.
 - `CEREBRO_ORIGIN` is the one browser origin, `http` or `https` (default `http://localhost:<port>`). A browser request
@@ -97,7 +114,7 @@ other.
 
 - The name is the MCP `clientInfo.name`, lowercased and reduced to ASCII, matching `[a-z0-9][a-z0-9_-]{0,63}`: other
   characters become `-`, leading `-` and `_` are stripped, and the result is cut at 64 characters. An empty result, or
-  the reserved `owner`, becomes `agent`.
+  the reserved `owner`, becomes `agent`. Every result is a valid agent name and credential id.
 - It is the `Written-by` trailer of commits, the client of activity events and the key of usage counters, write quota
   and create replay.
 - The transport stays stateless. Protocol revisions with a per-request envelope send the name in
@@ -120,8 +137,8 @@ other.
   `Origin` and a JSON content type. The live stream is exempt from the header, which `EventSource` cannot send, and
   keeps the Fetch Metadata check. CSP, no-store responses, input limits and Markdown sanitization are unchanged.
 - **The mode is always visible.** Every screen carries a permanent banner "Intranet mode — no login", Health shows the
-  access mode, and the service prints a warning when it starts. The server tells the page its mode; the page does not
-  guess it.
+  access mode, and the service prints a warning when it starts. The server writes the mode into the page it serves in
+  intranet mode; the page does not guess it, and no route is added to the standard mode.
 - Health shows activity per client name in place of agent tokens, for at most the 100 most recently used.
 
 ### What the intranet mode refuses
@@ -132,15 +149,17 @@ other.
 ### One implementation
 
 Behaviour common to the modes has one implementation. The request limits, error mapping and activity stream of the
-browser take the access policy (session or open) as a parameter instead of being copied. Adapters that exist for one
-mode only are separate modules. No domain rule changes.
+browser take the access policy (session or open) as a parameter instead of being copied. The parameter has no default,
+and the open policy can only be built from the configuration object that the startup checks return. Adapters that exist
+for one mode only are separate modules. No domain rule changes.
 
 ## Consequences
 
 - A fix to shared behaviour reaches both modes. A change to shared code must keep both modes' tests green.
 - Every installation now carries an unauthenticated mode. It takes two variables, a token, none of the standard
-  settings and a state directory without standard credentials to reach it, and tests prove that the standard mode
-  rejects every unauthenticated API and MCP request.
+  settings, a state directory without standard credentials and content marked for it. Tests prove that the standard
+  composition never builds the open policy and rejects every unauthenticated MCP request and every unauthenticated API
+  request other than sign-in.
 - Making the browser rules shared changes code that the standard mode runs. Tests written against the current behaviour
   before that change, and the existing tests left unedited, are the evidence that it stays the same.
 - In intranet mode there is no per-person or per-agent access control, audit identity or revocation. The write quota
@@ -148,8 +167,11 @@ mode only are separate modules. No domain rule changes.
   abuse, and everyone using the same client software shares it and its create-replay space.
 - Usage rows are kept per client name ever seen. Four live activity streams serve everyone viewing the graph.
 - Over plain HTTP, browser features reserved to secure contexts (such as copying to the clipboard) do not work.
-- Moving an instance between modes keeps its notes, Git history and key. Usage counters of one mode mean nothing in
-  the other.
+- Converting a standard instance keeps its notes, Git history and key; the operator removes the owner verifier and the
+  state database with its token records, and marks the content. Counters, quota and create replay are keyed by token id
+  in standard mode and by client name in intranet mode; generated token ids do not meet client names.
+- In Git history and Recent changes, a `Written-by` name from intranet mode is what the client declared, not an
+  authenticated identity, also after a conversion back.
 - The branch `edition/intranet`, its marker files and the guard that kept it out of `main` are retired.
 
 ## Alternatives considered
@@ -159,6 +181,7 @@ mode only are separate modules. No domain rule changes.
 - **A separate entry point or image for the intranet mode:** the mode would be chosen by which command runs, with no
   single place to refuse incoherent configuration.
 - **Copy the browser adapters per mode:** leaves standard code untouched, and every fix has to be made twice.
+- **Check credentials only:** an empty state directory beside existing content would open it without authentication.
 - **Allow standard settings and ignore them in intranet mode:** an operator would believe a ceiling or an identity
   layer applies when nothing does.
 - **Per-agent tokens or a UI password in intranet mode:** rejected by the owner.
