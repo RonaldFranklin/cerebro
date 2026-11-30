@@ -13,6 +13,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The intranet edition (branch edition/intranet, no web login) must never reach main. The job runs for main only:
+  # pull requests into it and pushes to it.
+  edition-guard:
+    name: Edition guard
+    if: github.base_ref == 'main' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Refuse the files that mark an edition
+        run: |
+          found=0
+          for path in docs/adr/intranet EDITION-INTRANET; do
+            if [[ -e "$path" || -L "$path" ]]; then
+              echo "::error::$path belongs to the intranet edition and must not reach main"
+              found=1
+            fi
+          done
+          exit "$found"
+
   backend:
     name: Backend checks
     runs-on: ubuntu-24.04

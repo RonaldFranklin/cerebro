@@ -88,6 +88,7 @@ See [the roadmap](docs/roadmap.md) for pending checkpoints. Update this section 
      that GitHub's PR head is the pushed tip, and runs `gh pr merge --squash --delete-branch` only if every check is
      green. Do not call `gh pr merge` directly.
      A pull request that brings `main` into a long-lived branch takes `--merge` (a merge commit, same checks; the head branch is kept).
+     An edition branch is never merged into `main`: the CI job `Edition guard` fails there on its marker files.
 - **Do not merge — stop and hand over to the owner** when the pull request:
   - creates or changes an ADR, or changes rules in `docs/architecture.md` or `docs/domain-model.md`;
   - touches security: access ceiling, tokens, encryption, the secret scanner;
