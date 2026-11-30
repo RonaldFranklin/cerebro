@@ -30,9 +30,10 @@ identity proxy or public entrance. The rest of Cérebro stays as it is, and `mai
 - **Attribution is not authentication.** The client name in commits and in the activity feed is what the client says
   about itself. Anyone with the token can use any name, except the reserved `owner`.
 - **Still defended:** web pages on other origins that a network user visits cannot read data or change notes (exact
-  `Host` check against DNS rebinding, exact `Origin` on mutations, no CORS, CSP); anonymous MCP callers (refused
-  before the body is read); accidental secrets in notes; disk and backup exposure of `restricted` notes (encrypted at
-  rest); runaway clients (size, concurrency and write-rate bounds).
+  `Host` check against DNS rebinding, exact `Origin` on mutations, no CORS, CSP); anonymous MCP callers (at most 64
+  KiB of the body is read, and they are refused before it is parsed; a larger body is refused for its size);
+  accidental secrets in notes; disk and backup exposure of `restricted` notes (encrypted at rest); runaway clients
+  (size, concurrency and write-rate bounds).
 - **Not defended:** a malicious or compromised host on the network, and anyone observing plain HTTP traffic, who can
   read the token and every note. HTTPS through an internal reverse proxy is recommended.
 - **Residual on plain HTTP:** browsers send Fetch Metadata only to secure contexts, so a web page a network user
