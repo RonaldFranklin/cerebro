@@ -55,9 +55,10 @@ never prints a secret:
   The standard mode neither writes nor reads it.
 
 The last two keep a standard instance from losing its authentication through changed variables, including a switch to
-an empty state directory beside the same content and key. Their errors name what was found and send the operator to the
-conversion steps of the guide; they never suggest another directory. All checks run before anything listens, read
-only: a refused start creates and changes nothing.
+an empty state directory beside the same content and key. Their errors name what was found and send the operator to
+the conversion steps of the guide; they never suggest another directory. All checks run before anything listens, read
+only: a refused start creates and changes nothing. The marker must be a regular file, not a link. The state database
+is opened read only, with its journal, and one that cannot be read, or has an unknown schema, stops the start.
 
 The application has no setting of its own for Cloudflare or Cloudflare Access. Those live in the standard deployment,
 which configures the application through the refused listener options.
@@ -113,8 +114,9 @@ The container image serves both modes. It no longer sets `CEREBRO_PRIVATE_PORT` 
 ### Attribution by client name
 
 - The name is the MCP `clientInfo.name`, lowercased and reduced to ASCII, matching `[a-z0-9][a-z0-9_-]{0,63}`: other
-  characters become `-`, leading `-` and `_` are stripped, and the result is cut at 64 characters. An empty result, or
-  the reserved `owner`, becomes `agent`. Every result is a valid agent name and credential id.
+  characters become `-`, leading `-` and `_` are stripped, and the result is cut at 64 characters. An empty result,
+  the reserved `owner`, or a name starting with `tok-` (the form of token ids) becomes `agent`. Every result is a
+  valid agent name and credential id.
 - It is the `Written-by` trailer of commits, the client of activity events and the key of usage counters, write quota
   and create replay.
 - The transport stays stateless. Protocol revisions with a per-request envelope send the name in
