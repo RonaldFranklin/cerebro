@@ -16,6 +16,7 @@ dependencies = [
 cerebro = "cerebro.bootstrap.cli:main"
 cerebro-mcp = "cerebro.bootstrap.mcp:serve"
 cerebro-mcp-stdio = "cerebro.bootstrap.mcp:stdio"
+cerebro-intranet = "cerebro.bootstrap.intranet:serve"
 
 [dependency-groups]
 dev = [

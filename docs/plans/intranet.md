@@ -1,7 +1,9 @@
 # Plan: intranet edition
 
 Decision record: [ADR I-0001](../adr/intranet/I-0001-intranet-edition.md). Branch: `edition/intranet`,
-created from `main` at `3be032d`. Status: **planned**; nothing below is implemented until its step is merged.
+created from `main` at `3be032d`. Status: steps 1 and 2 are implemented; steps
+3 and 4 are planned. Between steps 2 and 4 the edition serves MCP through `cerebro-intranet`, while the upstream entry
+points still exist.
 
 ## 1. Rules of the branch
 
@@ -77,7 +79,22 @@ The content, state, index, key, Git and quota settings are unchanged.
 
 Steps 3 and 4 branch from the edition after the previous step is merged. After each step, record progress in Cérebro.
 
-## 5. Bringing `main` into the edition
+## 5. Client check (step 2)
+
+Run on 2026-11-30 against a throwaway instance with synthetic notes, through a proxy that recorded the identifying
+headers and fields of each request.
+
+| Client | How checked | Protocol | Name source | Commit trailer |
+|---|---|---|---|---|
+| Claude Code 2.1.332 | real run, tool calls | `2026-07-28` | `_meta` envelope | `claude-code` |
+| Claude Code 2.1.332, handshake forced by the proxy | real run, tool calls | `2025-11-25` | session header, repeated on every later request | `claude-code` |
+| Codex CLI 0.171.0-alpha.13.2 | real run, tool calls | `2025-06-18` | session header, repeated on every later request | `codex-mcp-client` |
+| VS Code 1.148.0 | **source only**: its HTTP client stores `Mcp-Session-Id` from a response and sends it on later `POST`, `GET` and `DELETE` | not observed | session header (expected) | not observed |
+
+No client failed to repeat the header, so `X-Cerebro-Client` is not implemented. **Pending (owner):** one real VS Code
+run, which needs its graphical interface: add the server, create a note and check its `Written-by` trailer.
+
+## 6. Bringing `main` into the edition
 
 ```bash
 git fetch origin
