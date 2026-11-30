@@ -1,6 +1,6 @@
 # ADR-0032: Intranet access mode
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-11-30
 - **Supersedes:** ADR I-0001 of the branch `edition/intranet` (the intranet *edition*; its tip will be kept under the
   tag `archive/edition-intranet`), whose content this record turns into a mode of the one application.

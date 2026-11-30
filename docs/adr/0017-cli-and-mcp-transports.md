@@ -1,7 +1,7 @@
 # ADR-0017: Owner CLI and read-only MCP transports
 
 - **Status:** accepted, amended by [ADR-0020](0020-direct-agent-writes.md) (`cerebro_write` and `cerebro_write_guide` replace `cerebro_propose`); container binding amended by [ADR-0027](0027-container-loopback-publication.md); public ceiling configurable per [ADR-0028](0028-token-decides-public-access.md).
-  In intranet mode, amended by [ADR-0032](0032-intranet-access-mode.md) (proposed).
+  In intranet mode, amended by [ADR-0032](0032-intranet-access-mode.md).
 - **Date:** 2026-11-25
 
 ## Context

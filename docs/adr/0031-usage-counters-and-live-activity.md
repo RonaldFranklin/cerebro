@@ -1,7 +1,7 @@
 # ADR-0031: Token usage counters and the owner's live activity channel
 
 - **Status:** accepted.
-  In intranet mode, amended by [ADR-0032](0032-intranet-access-mode.md) (proposed).
+  In intranet mode, amended by [ADR-0032](0032-intranet-access-mode.md).
 - **Date:** 2026-11-27
 
 ## Context

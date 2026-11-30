@@ -1,7 +1,7 @@
 # ADR-0010: Network access — Tailscale first, Cloudflare Tunnel later
 
 - **Status:** accepted, amended by [ADR-0028](0028-token-decides-public-access.md) (agents use the public URL with a bearer token).
-  In intranet mode, amended by [ADR-0032](0032-intranet-access-mode.md) (proposed).
+  In intranet mode, amended by [ADR-0032](0032-intranet-access-mode.md).
 - **Date:** 2026-11-24
 
 ## Context

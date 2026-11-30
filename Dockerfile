@@ -26,8 +26,8 @@ COPY backend/src ./src
 RUN uv sync --locked --no-dev --no-editable --no-cache --no-python-downloads && \
     groupadd --gid 10001 cerebro && useradd --uid 10001 --gid 10001 --create-home cerebro
 COPY --from=web /build/dist ./web
-ENV PATH="/opt/cerebro/.venv/bin:${PATH}" CEREBRO_PRIVATE_PORT=8765
+ENV PATH="/opt/cerebro/.venv/bin:${PATH}"
 USER 10001:10001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
-    CMD ["python", "-c", "import http.client, os, sys; c=http.client.HTTPConnection('127.0.0.1', int(os.environ['CEREBRO_PRIVATE_PORT']), timeout=3); c.request('GET', '/mcp'); sys.exit(c.getresponse().status != 401)"]
+    CMD ["python", "-c", "import http.client, os, sys; e=os.environ; p=e.get('CEREBRO_PORT', '8770') if e.get('CEREBRO_ACCESS_MODE') == 'intranet' else e.get('CEREBRO_PRIVATE_PORT', '8765'); c=http.client.HTTPConnection('127.0.0.1', int(p), timeout=3); c.request('GET', '/mcp'); sys.exit(c.getresponse().status != 401)"]
 CMD ["cerebro-mcp", "--container", "--web-dist", "/opt/cerebro/web"]

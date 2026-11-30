@@ -2,7 +2,7 @@
 
 - **Status:** accepted, amended by [ADR-0028](0028-token-decides-public-access.md) (configurable public ceiling) and
   [ADR-0029](0029-owner-browser-full-access-on-public-listener.md) (opt-in `restricted` owner browser there).
-  In intranet mode, amended by [ADR-0032](0032-intranet-access-mode.md) (proposed).
+  In intranet mode, amended by [ADR-0032](0032-intranet-access-mode.md).
 - **Date:** 2026-11-24
 
 ## Context

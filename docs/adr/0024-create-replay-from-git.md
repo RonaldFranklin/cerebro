@@ -1,7 +1,7 @@
 # ADR-0024: Detect create replays from the committed note
 
 - **Status:** accepted.
-  In intranet mode, amended by [ADR-0032](0032-intranet-access-mode.md) (proposed).
+  In intranet mode, amended by [ADR-0032](0032-intranet-access-mode.md).
 - **Date:** 2026-11-26
 - **Amends:** the replay binding of [ADR-0020](0020-direct-agent-writes.md) ("bind it durably to the committed
   create and a canonical fingerprint of the validated request").

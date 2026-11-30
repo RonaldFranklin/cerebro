@@ -1,7 +1,7 @@
 # ADR-0021: Readable agent-created note IDs and default write quota
 
 - **Status:** accepted.
-  In intranet mode, amended by [ADR-0032](0032-intranet-access-mode.md) (proposed).
+  In intranet mode, amended by [ADR-0032](0032-intranet-access-mode.md).
 - **Date:** 2026-11-26
 - **Supersedes in part:** [ADR-0020](0020-direct-agent-writes.md), for new note IDs and the default quota.
 
