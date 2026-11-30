@@ -1,6 +1,7 @@
 # ADR-0011: Single-user instances
 
-- **Status:** accepted
+- **Status:** accepted.
+  In intranet mode, amended by [ADR-0032](0032-intranet-access-mode.md) (proposed).
 - **Date:** 2026-11-24
 
 ## Context

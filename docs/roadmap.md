@@ -110,6 +110,11 @@ All steps are merged. Pending: deployment, including the image build and the liv
 
 **Acceptance:** each step keeps backend and browser tests green; no new dependency without owner review.
 
+## ⬜ Intranet access mode
+
+Proposed on 2026-11-30: one application with a configured access mode, replacing the branch `edition/intranet`.
+[ADR-0032](adr/0032-intranet-access-mode.md), [plan](plans/intranet-mode.md). Awaiting the owner's approval.
+
 ## ⬜ Phase 9 — Later
 
 - Verify the Cloudflare Access assertion in the application (needs an ADR; see [ADR-0029](adr/0029-owner-browser-full-access-on-public-listener.md)).

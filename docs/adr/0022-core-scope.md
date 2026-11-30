@@ -1,6 +1,7 @@
 # ADR-0022: A `core` scope guards the global rules
 
-- **Status:** accepted, amended by [ADR-0025](0025-core-word-budget.md) (combined P0 budget)
+- **Status:** accepted, amended by [ADR-0025](0025-core-word-budget.md) (combined P0 budget).
+  In intranet mode, amended by [ADR-0032](0032-intranet-access-mode.md) (proposed).
 - **Date:** 2026-11-26
 - **Amends:** [ADR-0020](0020-direct-agent-writes.md), for authority over core and P0 notes.
 

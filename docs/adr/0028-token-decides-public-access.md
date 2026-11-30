@@ -1,7 +1,8 @@
 # ADR-0028: Agents use the public entrance and their token sets the ceiling
 
 - **Status:** accepted; the owner browser cap on the public listener is amended by
-  [ADR-0029](0029-owner-browser-full-access-on-public-listener.md)
+  [ADR-0029](0029-owner-browser-full-access-on-public-listener.md).
+  In intranet mode, amended by [ADR-0032](0032-intranet-access-mode.md) (proposed).
 - **Date:** 2026-11-26
 - **Amends:** [ADR-0005](0005-sensitivity-and-access-ceiling.md) (fixed public ceiling) and
   [ADR-0010](0010-network-access.md) (Tailscale for agents, Cloudflare later with service tokens); also the fixed
