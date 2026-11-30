@@ -7,6 +7,7 @@
   [ADR-0024](0024-create-replay-from-git.md). Server failures and invalid committed files are covered by
   [ADR-0026](0026-invalid-committed-notes.md). Private-only change history is amended by
   [ADR-0029](0029-owner-browser-full-access-on-public-listener.md).
+  In intranet mode, amended by [ADR-0032](0032-intranet-access-mode.md) (proposed).
 - **Date:** 2026-11-26
 
 ## Context

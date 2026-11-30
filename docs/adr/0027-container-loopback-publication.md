@@ -1,6 +1,7 @@
 # ADR-0027: Publish container ports only on host loopback
 
-- **Status:** accepted
+- **Status:** accepted.
+  In intranet mode, amended by [ADR-0032](0032-intranet-access-mode.md) (proposed).
 - **Date:** 2026-11-26
 - **Amends:** the bind-address rules of [ADR-0017](0017-cli-and-mcp-transports.md) and [ADR-0019](0019-owner-browser-api.md).
 

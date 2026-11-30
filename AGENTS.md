@@ -32,7 +32,10 @@ Do not contradict an ADR; propose a new ADR that supersedes it instead.
 Phases 0-7 are delivered. Phase 6 (deploy) is done and the server deployment is in production, except for one open
 checkpoint: the restore drill on hml. Phase 8 (public owner UI and visual redesign) has every step of
 [its plan](docs/plans/phase-8.md) merged; its deployment is pending.
-See [the roadmap](docs/roadmap.md) for pending checkpoints. Update this section and the roadmap whenever a phase starts or finishes.
+The intranet access mode
+([ADR-0032](docs/adr/0032-intranet-access-mode.md), [plan](docs/plans/intranet-mode.md)) is proposed and not yet built.
+See [the roadmap](docs/roadmap.md) for pending checkpoints. Update this section and the roadmap whenever a phase
+starts or finishes.
 
 ## 4. Non-negotiable rules
 
@@ -54,6 +57,8 @@ See [the roadmap](docs/roadmap.md) for pending checkpoints. Update this section 
   [ADR-0023](docs/adr/0023-no-legacy-compatibility.md)). No code reads data from earlier releases.
 
 **Security**
+- The access, token, attribution and browser rules in this section describe the standard mode. In intranet mode
+  [ADR-0032](docs/adr/0032-intranet-access-mode.md) replaces them (proposed, not yet built).
 - Never commit secrets, tokens, keys, `.env` files or real personal data. Use `.env.example` with placeholders.
 - No hostnames, IPs, domains or tailnet names of any real deployment in this repo. Everything is configuration.
 - The effective sensitivity ceiling of a request is `min(listener_ceiling, token_ceiling)`. Never derive the
