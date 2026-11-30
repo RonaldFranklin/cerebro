@@ -1,10 +1,22 @@
 #!/usr/bin/env bash
 # Merge a pull request only when every check is green. The only sanctioned way to merge (AGENTS.md section 5).
-# Usage: scripts/merge-pr.sh <pr-number>
+# Usage: scripts/merge-pr.sh <pr-number> [--merge]
+# Squashes by default. --merge creates a merge commit instead, for a pull request that brings one long-lived branch
+# into another: a squash would drop the ancestry. It is refused when the base or the head is main (the head branch is deleted).
 set -euo pipefail
 
-pr="${1:?usage: scripts/merge-pr.sh <pr-number>}"
+usage="usage: scripts/merge-pr.sh <pr-number> [--merge]"
+pr="${1:?$usage}"
 [[ "$pr" =~ ^[0-9]+$ ]] || { echo "error: PR number must be an integer" >&2; exit 2; }
+method=--squash
+if (( $# > 1 )); then
+  [[ $# -eq 2 && "$2" == "--merge" ]] || { echo "$usage" >&2; exit 2; }
+  method=--merge
+  base="$(gh pr view "$pr" --json baseRefName -q .baseRefName)"
+  head="$(gh pr view "$pr" --json headRefName -q .headRefName)"
+  [[ -n "$base" && "$base" != "main" ]] || { echo "error: --merge is not allowed into main" >&2; exit 2; }
+  [[ -n "$head" && "$head" != "main" ]] || { echo "error: --merge needs a head branch other than main" >&2; exit 2; }
+fi
 
 branch="$(gh pr view "$pr" --json headRefName -q .headRefName)"
 
@@ -33,7 +45,7 @@ gh pr checks "$pr" | awk -F'\t' '$2 != "pass" && $2 != "skipping" { bad=1 } END 
 
 # Merge exactly the head that was verified; retry transient GitHub errors.
 for attempt in 1 2 3 4; do
-  if gh pr merge "$pr" --squash --delete-branch --match-head-commit "$pr_head"; then
+  if gh pr merge "$pr" "$method" --delete-branch --match-head-commit "$pr_head"; then
     echo "merged PR $pr at $pr_head"
     exit 0
   fi
