@@ -1,0 +1,3 @@
+This tree is the intranet edition of Cérebro (branch edition/intranet): one static token and no web login.
+It is never merged into main: the CI job "Edition guard" on main fails when this file or docs/adr/intranet/ exists.
+See docs/intranet/README.md.

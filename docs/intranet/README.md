@@ -220,7 +220,9 @@ start; if the older release refuses the state, restore the backup.
 
 ## Bringing `main` into the edition
 
-Maintainers do this. Fixes and features reach the edition by merging `main` into it, never the other way.
+Maintainers do this. Fixes and features reach the edition by merging `main` into it, never the other way. The root
+file `EDITION-INTRANET` marks this branch: the CI job `Edition guard` fails on `main` when it, or
+`docs/adr/intranet/`, is present. Keep both here.
 
 ```bash
 git fetch origin
