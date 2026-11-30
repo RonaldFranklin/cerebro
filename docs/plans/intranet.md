@@ -44,8 +44,8 @@ upstream parser accepts `https` only. Behind a reverse proxy the original `Host`
 (nginx: `proxy_set_header Host $http_host`), or every page is refused.
 
 **Drift guard.** A test records the content hash of each upstream file the edition mirrors (`browser_api.py`,
-`browser_activity.py` and `bootstrap/mcp.py`, parts of which are copied into the composition). A merge that changes one fails until someone ports the change
-and updates the hash.
+`browser_activity.py` and `bootstrap/mcp.py`, parts of which are copied into the composition). A merge that changes
+one fails until someone ports the change and updates the hash.
 
 **Upstream tests.** Tests of removed behaviour are excluded from collection in new `conftest.py` files (and Playwright
 `testIgnore`), each exclusion with its reason, so upstream test files stay unedited. Where a file mixes removed and
@@ -69,7 +69,7 @@ The content, state, index, key, Git and quota settings are unchanged.
 |---|---|---|---|
 | 1 | ADR and plan | ADR-0032, this plan, branch note in `AGENTS.md`, CI on pushes to the branch | owner approves |
 | 2 | MCP with a static token | static authentication, client name, wrapper, `cerebro-intranet` serving `/mcp` | missing or short token stops the start; wrong token 401 with the body unread; right token has `restricted`, `read`, `write`, `core`; attribution from `clientInfo` in both protocol eras; `agent` fallback; token absent from logs and output |
-| 3 | Open UI and one listener | edition browser API, activity stream, web UI without sign-in, Health entrance, origin rules | UI and every screen work without sign-in, over HTTP and HTTPS; foreign `Host` and `Origin` refused; no cookie is set; browser tests pass |
+| 3 | Open UI and one listener | edition browser API, activity stream, web UI without sign-in, Health entrance, origin rules | UI and every screen work without sign-in, over HTTP and HTTPS; foreign `Host` and `Origin` refused; every fetch sends `X-Cerebro-Request` and the stream works without it; no cookie is set; browser tests pass |
 | 4 | Removal, deployment, docs | client activity replaces the token table; token and password CLI commands removed; `cerebro-mcp` entry points replaced; Dockerfile; `deploy/intranet/compose.yaml`; `.env.example`; installation README for Claude Code, Codex and VS Code; sync guide | no entry point reaches a removed feature; Compose model test; documented commands checked |
 
 Steps 3 and 4 branch from the edition after the previous step is merged. After each step, record progress in Cérebro.
@@ -87,7 +87,7 @@ gh pr create --base edition/intranet
 A sync pull request must be merged with a **merge commit**. A squash would drop the link to `main` and bring the same
 conflicts back on the next sync. `scripts/merge-pr.sh` only squashes. Proposed, pending the owner's approval: a
 separate pull request to `main` adds a `--merge` option with the same green-check guarantees. Until it exists, the
-owner merges sync pull requests with a merge commit once every check is green.
+owner merges sync pull requests with a merge commit once `gh pr checks <n> --watch` shows every check green.
 
 The diff of a sync pull request holds all of `main`'s changes, already reviewed there. Its review covers the conflict
 resolutions (`git show --remerge-diff` on the merge commit) and every drift guard update.

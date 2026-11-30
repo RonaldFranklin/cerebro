@@ -61,16 +61,17 @@ identity proxy or public entrance. The rest of Cérebro stays as it is, and `mai
 ### Attribution by client name
 
 - The name is the MCP `clientInfo.name`, lowercased and reduced to ASCII, matching `[a-z0-9][a-z0-9_-]{0,63}`: other
-  characters become `-` and leading or trailing separators are dropped. An empty result, or the reserved `owner`,
-  becomes `agent`. Every result is a valid agent name and credential id.
+  characters become `-`, leading `-` and `_` are stripped, and the result is cut at 64 characters. An empty result, or
+  the reserved `owner`, becomes `agent`. Every result is a valid agent name and credential id.
 - It is the `Written-by` trailer of commits, the client of activity events and the key of usage counters, write quota
   and create replay.
 - Where it is read from, because the transport stays stateless:
   - protocol revisions with a per-request envelope send it in
     `params._meta["io.modelcontextprotocol/clientInfo"]`;
-  - handshake revisions send it only in `initialize`. The service answers with an `Mcp-Session-Id` made of a random
-    part and the normalized name; the client repeats that header on later requests. The server stores no session, and
-    a restart changes nothing. A client that does not repeat it is `agent`.
+  - handshake revisions send it only in `initialize`. The service answers with an `Mcp-Session-Id` `<name>.<random>`,
+    from the normalized name; the client repeats that header on later requests. The header is client input: the name
+    before the dot is normalized again, with the same fallback. The server stores no session, and a restart changes
+    nothing. A client that does not repeat it is `agent`.
   - If a request carries more than one, the envelope wins over `initialize`, and both over the header.
 - A client that holds a session id may send `GET` and `DELETE`. The service answers them with 405 after
   authentication and does not count them.
@@ -83,7 +84,8 @@ identity proxy or public entrance. The rest of Cérebro stays as it is, and `mai
   a JSON content type. The CSP, no-store responses, input limits and Markdown sanitization are unchanged.
 - To replace what the `SameSite` cookie did against other web pages: every JSON request, reads included, requires the
   header `X-Cerebro-Request: 1`, and any API request whose `Sec-Fetch-Site` is present and is not `same-origin` or
-  `none` is refused.
+  `none` is refused. The live activity stream is exempt from the header, which `EventSource` cannot send, and keeps
+  the Fetch Metadata check.
 
 ### Removed from the edition
 
