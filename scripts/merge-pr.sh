@@ -2,7 +2,8 @@
 # Merge a pull request only when every check is green. The only sanctioned way to merge (AGENTS.md section 5).
 # Usage: scripts/merge-pr.sh <pr-number> [--merge]
 # Squashes by default. --merge creates a merge commit instead, for a pull request that brings one long-lived branch
-# into another: a squash would drop the ancestry. It is refused into main and keeps the head branch, which may be long-lived.
+# into another: a squash would drop the ancestry. It is refused into main and keeps the head branch, which may be
+# long-lived.
 set -euo pipefail
 
 usage="usage: scripts/merge-pr.sh <pr-number> [--merge]"
