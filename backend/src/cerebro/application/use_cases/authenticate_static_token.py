@@ -87,7 +87,8 @@ class AuthenticateStaticToken:
 
 
 def check_static_token(token: str | None) -> str:
-    """``token`` if it can serve as the fixed credential, else ``InvalidStaticToken``."""
+    """``token`` if it can serve as the fixed credential, else ``InvalidStaticToken``. The rule on its own, without
+    building the use case's context."""
     AuthenticateStaticToken(token)
     assert token is not None
     return token

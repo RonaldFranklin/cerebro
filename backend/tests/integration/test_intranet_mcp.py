@@ -7,7 +7,9 @@ import socket
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 
 import httpx2
@@ -25,11 +27,12 @@ from cerebro.application.use_cases.authenticate_static_token import Authenticate
 from cerebro.bootstrap.container import build_container
 from cerebro.bootstrap.observe import ObservedRead
 from cerebro.bootstrap.serving import MAX_CONCURRENCY
-from cerebro.domain.access import AccessCeiling, AccessContext
+from cerebro.domain.access import AccessCeiling, AccessContext, Agent
 from cerebro.domain.enums import Sensitivity
 from tests.integration.content_kit import CORE_ID, RESTRICTED_MARKER, VAULT_ID, SampleRepo, make_sample_repo
-from tests.integration.intranet_kit import OTHER, TOKEN, instance, request, serving
-from tests.integration.test_mcp_transports import call, post
+from tests.integration.intranet_kit import OTHER, SERVER, TOKEN, environment, instance, request, serving
+from tests.integration.test_mcp_tools import tools_for
+from tests.integration.test_mcp_transports import call, free_port, post
 from tests.integration.test_mcp_write import CREATE
 
 RESTRICTED = AccessCeiling(Sensitivity.RESTRICTED)
@@ -265,3 +268,97 @@ def test_the_image_healthcheck_is_answered(tmp_path: Path) -> None:
             timeout=30,
         )
     assert done.returncode == 0
+
+
+def frame(method: str, params: dict[str, object]) -> bytes:
+    return json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
+
+
+def test_where_the_name_comes_from_when_a_request_offers_several(tmp_path: Path) -> None:
+    container = build_container(make_sample_repo(tmp_path).settings)
+    container.start()
+    seen: list[str] = []
+
+    def observe(ctx: AccessContext) -> None:
+        assert isinstance(ctx.principal, Agent)
+        seen.append(ctx.principal.name)
+
+    app = intranet_mcp(tools_for(container), AuthenticateStaticToken(TOKEN), {80: RESTRICTED}, observe)
+    base = [
+        ("authorization", "Bearer " + TOKEN),
+        ("accept", "application/json, text/event-stream"),
+        ("content-type", "application/json"),
+    ]
+    handshake: dict[str, object] = {
+        "protocolVersion": "2025-06-18",
+        "capabilities": {},
+        "clientInfo": {"name": "from-initialize", "version": "1"},
+    }
+    envelope = {types.CLIENT_INFO_META_KEY: {"name": "from-envelope", "version": "1"}}
+    label = ("mcp-session-id", "from-header.1")
+    cases: list[tuple[str, bytes, list[tuple[str, str]]]] = [
+        ("from-envelope", frame("initialize", {**handshake, "_meta": envelope}), [label]),
+        ("from-initialize", frame("initialize", handshake), [label]),
+        ("from-header", frame("tools/list", {}), [label]),
+        # A name that is not text is no name, so the next source gives one.
+        ("from-header", frame("tools/list", {"_meta": {types.CLIENT_INFO_META_KEY: {"name": 7}}}), [label]),
+        # Two session headers say nothing.
+        ("agent", frame("tools/list", {}), [label, ("mcp-session-id", "other.2")]),
+    ]
+    with TestClient(app, base_url="http://localhost") as client:
+        for expected, body, headers in cases:
+            before = len(seen)
+            client.post("/mcp", content=body, headers=[*base, *headers])
+            deadline = time.monotonic() + 10
+            while len(seen) == before and time.monotonic() < deadline:
+                time.sleep(0.01)
+            assert seen[before:] == [expected], body
+        twice = [*base, ("authorization", "Bearer " + TOKEN)]
+        assert client.post("/mcp", content=frame("tools/list", {}), headers=twice).status_code == 401
+        # Only an accepted ``initialize`` is answered with a label.
+        refused = client.post("/mcp?x=1", content=frame("initialize", handshake), headers=base)
+        assert (refused.status_code, "mcp-session-id" in refused.headers) == (400, False)
+        accepted = client.post("/mcp", content=frame("initialize", handshake), headers=base)
+        assert accepted.headers["mcp-session-id"].startswith("from-initialize.")
+
+
+def test_concurrent_writes_keep_their_own_names(tmp_path: Path) -> None:
+    sample, config = instance(tmp_path)
+
+    def write(port: int, number: int) -> tuple[str, str]:
+        create: dict[str, object] = {**CREATE, "request_id": f"many-{number}", "body": f"Synthetic content {number}."}
+        status, _, body = request(port, "POST", call("cerebro_write", create), Mcp_Session_Id=f"client-{number}.x")
+        assert status == 200, body
+        return json.loads(body)["result"]["structuredContent"]["revision"], f"client-{number}"
+
+    with serving(config) as port, ThreadPoolExecutor(max_workers=12) as pool:
+        written = list(pool.map(partial(write, port), range(12)))
+    for revision, name in written:
+        done = subprocess.run(
+            ["git", "-C", str(sample.root), "log", "-1", "--format=%B", revision],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert f"Written-by: {name}\n" in done.stdout
+
+
+def test_an_instance_killed_after_a_write_starts_again(tmp_path: Path) -> None:
+    _, config = instance(tmp_path)
+    port = free_port()
+    with subprocess.Popen(
+        [SERVER, "--config", str(config)], env=environment(port), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    ) as process:
+        try:
+            for _ in range(1200):
+                with contextlib.suppress(OSError):
+                    if request(port, "POST", call("cerebro_write", dict(CREATE)))[0] == 200:
+                        break
+                time.sleep(0.05)
+            else:
+                pytest.fail("the server did not accept a write")
+        finally:
+            process.kill()
+            process.wait(timeout=10)
+    with serving(config) as again:
+        assert request(again, "POST", call("cerebro_overview", {}))[0] == 200

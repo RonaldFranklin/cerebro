@@ -362,7 +362,8 @@ The application issues an update hash only with an eligible full read. A section
 with redacted body links or metadata cannot be used as the basis for a full-note replacement. The writer
 checks visibility of the target and candidate, projection eligibility and the expected hash again under the
 writer lock. Hidden and missing targets have the same external response. Agents cannot supply an author or
-commit message. Git records the authenticated agent on each successful write (in the intranet access mode, the name the client
+commit message. Git records the authenticated agent on each successful write (in the intranet access mode, the name
+the client
 declared).
 
 Validation applies the controlled vocabulary, schema, hard word and overview budgets, link and sensitivity

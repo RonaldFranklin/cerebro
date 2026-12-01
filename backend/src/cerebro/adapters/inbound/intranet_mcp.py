@@ -31,7 +31,8 @@ from cerebro.domain.access import AccessCeiling, AccessContext
 
 _SESSION_HEADER = b"mcp-session-id"
 _TUNNEL_HEADERS = ("cf-connecting-ip", "cf-access-jwt-assertion")
-# The declared name of the request being served. Threads and tasks started for the request inherit it.
+# The declared name of the request being served. Threads and tasks started for the request inherit it, which includes
+# the SDK's per-request server: were that to change, writes would be attributed to ``agent``, and the tests would fail.
 _CLIENT: ContextVar[object] = ContextVar("cerebro_intranet_client", default=None)
 
 

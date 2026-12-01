@@ -317,7 +317,7 @@ listener at `restricted` on an internal network, today `/mcp` only. The composit
 both modes share the tool wiring and server settings (`bootstrap/serving.py`). `adapters/inbound/intranet_mcp.py`
 wraps the unchanged `mcp_http` to learn the client's declared name and to refuse requests that carry Cloudflare headers.
 
-Accepted risks of the intranet mode (owner decision, 2026-11-30):
+Accepted risks of the intranet mode ([ADR-0032](adr/0032-intranet-access-mode.md)):
 
 - Whoever holds the one token reads and changes every note, including core notes. There is no per-client revocation.
 - Attribution is whatever the client declares; the write quota is per declared name, so changing the name resets it,
