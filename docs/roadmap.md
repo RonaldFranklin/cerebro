@@ -17,6 +17,7 @@ Manual checkpoints:
 | Phase 5 | Complete the [browser walkthrough](plans/archive/phase-5.md#7-open-the-interface-from-wsl) (translation, both listeners) and the visual and [security review](plans/archive/phase-5.md#security-checkpoint-for-the-owner). |
 | Phase 6 | Run the hml restore drill: restore content and state as in [deployment, section G](deploy.md#g-accept-hml-before-promoting-to-prod). The deployment is already live, so take a fresh hml snapshot with a known test note first; the drill takes hml offline. |
 | Phase 7 | Run the [real-client write walkthrough](agent-integration.md#inspect-the-same-client-writes-in-recent-changes) with Claude Code and Codex. |
+| Intranet access mode | **Next deploy (Codex):** build the image on hml and test its container healthcheck there before promoting to prod. #136 changed the image of the standard mode too: it no longer sets `CEREBRO_PRIVATE_PORT`, and the healthcheck follows the access mode. It has not run in a real image. |
 
 The Phase 4 checkpoint covered the Inbox, which [ADR-0023](adr/0023-no-legacy-compatibility.md) removed; it cannot
 be run against current code. Its [record](plans/archive/phase-4.md#security-checkpoint-for-the-owner) is kept.
