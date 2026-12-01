@@ -186,7 +186,9 @@ Additional rules:
 
 ## 4. Sensitivity and access ceiling
 
-See [ADR-0005](adr/0005-sensitivity-and-access-ceiling.md).
+See [ADR-0005](adr/0005-sensitivity-and-access-ceiling.md). The listener, token and owner session rules of this
+document describe the **standard** access mode; [the intranet access mode](#intranet-access-mode) differs as stated
+there.
 
 Order: `public < internal < restricted`.
 
@@ -223,6 +225,20 @@ effective_ceiling = min(listener_ceiling, token_ceiling)
   has the scopes of its token. Agent names are lowercase (`claude-code@workstation`, at most 64 characters);
   `owner` (with or without a host part) is reserved so an agent can never appear as the owner in trailers.
 - `restricted` notes are encrypted at rest in the content repository ([ADR-0008](adr/0008-encryption-of-restricted-notes.md)).
+
+### Intranet access mode
+
+`CEREBRO_ACCESS_MODE=intranet` ([ADR-0032](adr/0032-intranet-access-mode.md)); built so far: agents over `/mcp`.
+
+- One listener, ceiling `restricted`; `effective_ceiling` still applies to it.
+- One fixed credential, `CEREBRO_TOKEN`. Whoever presents it is `Agent(name)` with the ceiling `restricted` and the
+  scopes `read`, `write` and `core`. `AuthenticateStaticToken` keeps only its digest and compares in constant time.
+  There is no token entity, expiry or revocation.
+- `name` is what the client declares (`clientInfo.name`), normalized by `client_name`: `[a-z0-9][a-z0-9_-]{0,63}`,
+  with `agent` for an empty result, the reserved `owner` and anything of the form of a token id (`tok-`). It is
+  **identification, not authentication**. It is both the agent name and the credential id of the context, so it names
+  the commit and keys usage counters, the write quota and create replay.
+- Section 8 (agent tokens) does not apply: the mode refuses to start on state that holds token records.
 
 ### Raising a note to `restricted`: previous versions stay in history
 
@@ -346,7 +362,9 @@ The application issues an update hash only with an eligible full read. A section
 with redacted body links or metadata cannot be used as the basis for a full-note replacement. The writer
 checks visibility of the target and candidate, projection eligibility and the expected hash again under the
 writer lock. Hidden and missing targets have the same external response. Agents cannot supply an author or
-commit message. Git records the authenticated agent on each successful write.
+commit message. Git records the authenticated agent on each successful write (in the intranet access mode, the name
+the client
+declared).
 
 Validation applies the controlled vocabulary, schema, hard word and overview budgets, link and sensitivity
 rules and secret scan to the entire candidate. Each token allows 60 admitted write attempts per rolling hour by default. Configure the limit
@@ -395,4 +413,4 @@ commit is not attributed.
   the digest explicitly. `TokenHash` equality is constant-time; `TokenStore.find_by_hash` takes a `TokenHash`.
   The plaintext secret never enters the domain.
 - Stored hashed (SHA-256; tokens are high-entropy random). Shown once at creation.
-- The authenticated token name supplies direct-write attribution.
+- The authenticated token name supplies direct-write attribution (standard access mode).

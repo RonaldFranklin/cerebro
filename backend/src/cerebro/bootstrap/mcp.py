@@ -23,23 +23,20 @@ from cerebro.adapters.inbound.cli import ArgumentParser
 from cerebro.adapters.inbound.input_limits import MAX_INPUT_BYTES
 from cerebro.adapters.inbound.mcp_http import http_app
 from cerebro.adapters.inbound.mcp_stdio import bridge
-from cerebro.adapters.inbound.mcp_tools import MCPTools
 from cerebro.adapters.inbound.read_views import ListenerCeilings
 from cerebro.application.browser import BrowserBinding
 from cerebro.bootstrap.access_mode import AccessMode, read_access_mode
 from cerebro.bootstrap.container import build_container
 from cerebro.bootstrap.diagnostics import owner_message
 from cerebro.bootstrap.intranet import serve_intranet
-from cerebro.bootstrap.observe import ObservedRead, ObservedWrite, bind_on_startup
 from cerebro.bootstrap.origins import parse_origin
+from cerebro.bootstrap.serving import MAX_CONCURRENCY, mcp_tools, serve_app
 from cerebro.bootstrap.settings import ConfigurationError, load_settings
 from cerebro.domain.access import AccessCeiling, effective_ceiling
 from cerebro.domain.enums import Sensitivity
 
 _DOCKER_MARKER = Path("/.dockerenv")
-MAX_CONCURRENCY = 128
-"""Open connections plus running requests across both listeners; beyond it new requests get 503. A single owner's
-clients use a handful, and the bound stays above cloudflared's default pool of 100 idle origin connections."""
+__all__ = ["MAX_CONCURRENCY", "serve", "stdio"]
 _OWNER_CEILING = AccessCeiling(Sensitivity.RESTRICTED)
 """The signed-in owner's browser on the private listener."""
 
@@ -173,14 +170,7 @@ def serve() -> int:
             container = build_container(load_settings(options.config, os.environ))
             container.start()
             cases = container.use_cases
-            tools = MCPTools(
-                get_overview=cases.get_overview,
-                search_notes=cases.search_notes,
-                read_note=ObservedRead(cases.read_note, cases.record_activity),
-                get_neighbors=cases.get_neighbors,
-                agent_write=ObservedWrite(cases.agent_write, cases.record_activity),
-                get_vocabulary=cases.get_vocabulary,
-            )
+            tools = mcp_tools(cases)
             auth = container.browser_auth
             browser_ceilings = {options.private_port: _OWNER_CEILING}
             if options.enable_public:
@@ -234,22 +224,7 @@ def serve() -> int:
                 browsers,
                 browser_assets(options.web_dist),
             )
-            config = uvicorn.Config(
-                bind_on_startup(app, container.activity),
-                proxy_headers=False,
-                access_log=False,
-                log_config=None,
-                ws="none",
-                http="h11",
-                lifespan="on",
-                # Live streams end on the shutdown signal; this bounds whatever else is still open.
-                timeout_graceful_shutdown=5,
-                limit_concurrency=MAX_CONCURRENCY,
-            )
-            server = uvicorn.Server(config)
-            servers.append(server)
-            server.run(sockets=sockets)
-            return 0 if server.started else 1
+            return serve_app(app, container.activity, sockets, servers)
     except Exception as error:
         print(f"cerebro: MCP server unavailable: {owner_message(error)}", file=sys.stderr)
         return 1

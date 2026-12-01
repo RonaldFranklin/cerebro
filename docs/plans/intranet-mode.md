@@ -1,7 +1,7 @@
 # Plan: intranet access mode
 
-Decision record: [ADR-0032](../adr/0032-intranet-access-mode.md). Status: approved on
-2026-11-30. Steps 1 and 2 are merged; steps 3 to 6 are planned.
+Decision record: [ADR-0032](../adr/0032-intranet-access-mode.md). Status: approved on 2026-11-30. Steps 1 and 2 are merged, step 3 is
+implemented and awaits the owner; steps 4 to 6 are planned.
 
 The behaviour was built and tested on the branch `edition/intranet` (pull requests #127 and #129 to #131), which is
 the source to port from. It stays readable under the tag `archive/edition-intranet` after step 6.
@@ -26,7 +26,7 @@ the source to port from. It stays readable under the tag `archive/edition-intran
 | 2 | Mode and startup checks | characterization tests of the standard mode, written and green **before** any change; `CEREBRO_ACCESS_MODE`, validation, content marker in `init-content`, composition choosing the adapters; image without `CEREBRO_PRIVATE_PORT` and mode-aware healthcheck; token and password commands and the stdio bridge refuse in intranet mode | every refusal of the ADR, among them standard content without the mark (also beside an empty state directory), before listening and without creating state, with a message naming the setting and no secret; the state database read with `mode=ro` (never `immutable`) and any doubt refusing; the marker checked with `lstat`; unset and `standard` behave as before; in the image the healthcheck gets 401 from `/mcp` in the configured mode's port; a valid intranet configuration still exits, saying the mode is not complete |
 | 3 | MCP and attribution | static token authentication, client name, MCP wrapper, Cloudflare header refusal, startup warning; intranet mode serves `/mcp` only; domain model, architecture rules and accepted risks updated | wrong token 401 with nothing parsed; right token `restricted`, `read`, `write`, `core`; attribution in both protocol eras; `agent` fallback; token absent from output; `standard` MCP unchanged |
 | 4 | Open UI and banner | shared browser rules and activity stream taking the access policy; open API; mode told to the page; banner; Health shows the mode and client activity | every screen works without sign-in over HTTP and HTTPS; foreign `Host`, `Origin`, cross-site and header-less requests refused; no cookie; banner on every screen; `standard` UI has no banner and keeps sign-in; `standard` never builds the open policy and rejects every unauthenticated API request other than sign-in; Cloudflare headers refused on browser routes too |
-| 5 | Deployment and documents | `deploy/intranet/` Compose and `.env.example`, `docs/intranet/README.md` (with the conversion steps, the removal of tunnel and serve mappings, a restore runbook of the intranet mode that creates the `cerebro-intranet` mark again, also referenced from `deploy/backup.md`), container smoke test, `SECURITY.md` and `docs/vision.md` | the guide's command blocks run in CI against Docker; the acknowledgement is left empty in the example, for the operator to set |
+| 5 | Deployment and documents | `deploy/intranet/` Compose and `.env.example`, `docs/intranet/README.md` (with the conversion steps, the removal of tunnel and serve mappings, a restore runbook of the intranet mode that creates the `cerebro-intranet` mark again, also referenced from `deploy/backup.md`), a note that the process's original environment still shows `CEREBRO_TOKEN` to its user and root, container smoke test, `SECURITY.md` and `docs/vision.md` | the guide's command blocks run in CI against Docker; the acknowledgement is left empty in the example, for the operator to set |
 | 6 | Retire the branch | tag `archive/edition-intranet`; update `AGENTS.md` | the tag points at the branch tip; the owner deletes the branch and its protection rules |
 
 Step 2 does not serve anything in intranet mode, and no step before 4 serves an unauthenticated page.
@@ -34,6 +34,10 @@ Step 2 does not serve anything in intranet mode, and no step before 4 serves an 
 SQLite creates journal files beside a database in WAL mode even when it opens it read only, so the credential check
 copies `state.sqlite` and its log to a private temporary directory and opens that copy with `mode=ro`. Step 4's
 characterization starts from `tests/integration/test_standard_mode_contract.py`, written on the code before step 2.
+
+Step 3 edits one test file of step 2, `test_access_mode.py`, which expected a valid configuration to end saying the
+mode was not complete: it now ends only at a port that is taken, and the checked configuration holds the
+authentication, not the token. The standard mode's tests are unchanged.
 
 ## 3. Porting
 
