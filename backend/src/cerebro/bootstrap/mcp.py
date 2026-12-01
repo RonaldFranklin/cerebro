@@ -9,7 +9,6 @@ import socket
 import sys
 from contextlib import ExitStack
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import uvicorn
 
@@ -27,10 +26,13 @@ from cerebro.adapters.inbound.mcp_stdio import bridge
 from cerebro.adapters.inbound.mcp_tools import MCPTools
 from cerebro.adapters.inbound.read_views import ListenerCeilings
 from cerebro.application.browser import BrowserBinding
+from cerebro.bootstrap.access_mode import AccessMode, read_access_mode
 from cerebro.bootstrap.container import build_container
 from cerebro.bootstrap.diagnostics import owner_message
+from cerebro.bootstrap.intranet import serve_intranet
 from cerebro.bootstrap.observe import ObservedRead, ObservedWrite, bind_on_startup
-from cerebro.bootstrap.settings import load_settings
+from cerebro.bootstrap.origins import parse_origin
+from cerebro.bootstrap.settings import ConfigurationError, load_settings
 from cerebro.domain.access import AccessCeiling, effective_ceiling
 from cerebro.domain.enums import Sensitivity
 
@@ -76,27 +78,8 @@ def _public_browser_ceiling(mcp: AccessCeiling, configured: AccessCeiling) -> Ac
 
 
 def _origin(value: str) -> str:
-    """Accept canonical browser-serialized HTTPS origins, including bracketed IPv6."""
-    if not value.isascii() or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in value):
-        raise ValueError("invalid browser origin")
-    parsed = urlsplit(value)
-    host = parsed.hostname or ""
-    if ":" in host:
-        host = f"[{ipaddress.IPv6Address(host).compressed}]"
-    elif re.fullmatch(r"[0-9]+|0x[0-9a-f]*", host.rsplit(".", 1)[-1]):
-        # Browsers parse domains ending in a number as IPv4, including hex/octal and shortened forms.
-        # The configured origin must already use the canonical dotted-decimal spelling.
-        try:
-            host = str(ipaddress.IPv4Address(host))
-        except ipaddress.AddressValueError:
-            raise ValueError("invalid browser origin") from None
-    elif not all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) for label in host.split(".")):
-        raise ValueError("invalid browser origin")
-    port = parsed.port
-    canonical = f"https://{host}" + (f":{port}" if port and port != 443 else "")
-    if len(host) > 253 or "%" in host or value != canonical:
-        raise ValueError("invalid browser origin")
-    return canonical
+    """The standard mode's browsers reach it over HTTPS only."""
+    return parse_origin(value, ("https",))
 
 
 def _local_origin(port: int) -> str:
@@ -162,6 +145,14 @@ def _arguments(*, stdio: bool) -> argparse.Namespace:
 
 
 def serve() -> int:
+    """Read the access mode once and build only that mode's adapters (ADR-0032)."""
+    try:
+        mode = read_access_mode(os.environ)
+    except ConfigurationError as error:
+        print(f"cerebro: {error}", file=sys.stderr)
+        return 2
+    if mode is AccessMode.INTRANET:
+        return serve_intranet(sys.argv[1:], os.environ)
     options = _arguments(stdio=False)
     # Dependencies and HTTP parsers can log untrusted bytes on malformed requests. The server emits no request logs.
     logging.disable(logging.CRITICAL)
@@ -265,6 +256,18 @@ def serve() -> int:
 
 
 def stdio() -> int:
+    try:
+        mode = read_access_mode(os.environ)
+    except ConfigurationError as error:
+        print(f"cerebro: {error}", file=sys.stderr)
+        return 2
+    if mode is AccessMode.INTRANET:
+        print(
+            "cerebro: the stdio bridge is not available in the intranet access mode: connect the client to the "
+            "service's /mcp URL with the token",
+            file=sys.stderr,
+        )
+        return 2
     options = _arguments(stdio=True)
     secret = os.environ.get("CEREBRO_MCP_TOKEN", "")
     if not re.fullmatch(r"[A-Za-z0-9_~-]{1,512}", secret):

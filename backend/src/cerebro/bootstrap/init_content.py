@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 
 from cerebro.adapters.outbound.filesystem import VocabularyError, load_vocabulary
 from cerebro.adapters.outbound.git import GitError, GitIdentity, GitRepo
+from cerebro.bootstrap.access_mode import INTRANET_MARKER
 from cerebro.bootstrap.settings import Settings
 from cerebro.domain.vocabulary import INITIAL_USER_NOTE_TYPES
 
@@ -59,7 +60,18 @@ def _prepare_parent(parent: Path) -> None:
             raise InitializationError("content parent must protect entries from other writers")
 
 
-def initialize_content(settings: Settings) -> None:
+def _mark_intranet(checkout: Path) -> None:
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+    fd = os.open(checkout / ".git" / INTRANET_MARKER, flags, 0o600)
+    with os.fdopen(fd, "w", encoding="ascii") as stream:
+        stream.write("This content repository is used in the intranet access mode (ADR-0032).\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+
+
+def initialize_content(settings: Settings, *, intranet: bool = False) -> bool:
+    """Create the repository, or check the existing one. Returns whether it was created. ``intranet`` marks a
+    repository created here for intranet use; an existing one is never marked (ADR-0032)."""
     root = settings.content_repo
     identity = GitIdentity(name=settings.git_name, email=settings.git_email)
     try:
@@ -72,7 +84,7 @@ def initialize_content(settings: Settings) -> None:
         _prepare_parent(root.parent)
         if root.exists():
             _check_existing(root, identity)
-            return
+            return False
         # Build beside the target: a failed git commit or schema write never publishes a partial repository.
         with TemporaryDirectory(prefix=".cerebro-init-", dir=root.parent) as staging:
             checkout = Path(staging) / "content"
@@ -93,11 +105,15 @@ def initialize_content(settings: Settings) -> None:
             files = (*_SCHEMA, *markers)
             git.stage(files)
             git.commit("Initialize content schema", paths=files)
+            if intranet:
+                _mark_intranet(checkout)
             try:
                 _publish(checkout, root)
             except OSError as error:
                 if error.errno not in {errno.ENOTEMPTY, errno.EEXIST}:
                     raise
                 _check_existing(root, identity)
+                return False
+            return True
     except OSError, GitError, VocabularyError, ValueError, RuntimeError:
         raise InitializationError("cannot initialize or verify the content repository") from None

@@ -1,7 +1,7 @@
 # ADR-0029: The owner can opt in to full browser access on the public listener
 
 - **Status:** accepted.
-  In intranet mode, amended by [ADR-0032](0032-intranet-access-mode.md) (proposed).
+  In intranet mode, amended by [ADR-0032](0032-intranet-access-mode.md).
 - **Date:** 2026-11-27
 - **Amends:** [ADR-0005](0005-sensitivity-and-access-ceiling.md) (owner browser capped on the public listener),
   [ADR-0019](0019-owner-browser-api.md) (writes and health require the private listener),

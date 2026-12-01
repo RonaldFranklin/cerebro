@@ -33,7 +33,8 @@ Phases 0-7 are delivered. Phase 6 (deploy) is done and the server deployment is 
 checkpoint: the restore drill on hml. Phase 8 (public owner UI and visual redesign) has every step of
 [its plan](docs/plans/phase-8.md) merged; its deployment is pending.
 The intranet access mode
-([ADR-0032](docs/adr/0032-intranet-access-mode.md), [plan](docs/plans/intranet-mode.md)) is proposed and not yet built.
+([ADR-0032](docs/adr/0032-intranet-access-mode.md), [plan](docs/plans/intranet-mode.md)) is being built, step by step;
+it serves nothing yet.
 See [the roadmap](docs/roadmap.md) for pending checkpoints. Update this section and the roadmap whenever a phase
 starts or finishes.
 
@@ -58,7 +59,7 @@ starts or finishes.
 
 **Security**
 - The access, token, attribution and browser rules in this section describe the standard mode. In intranet mode
-  [ADR-0032](docs/adr/0032-intranet-access-mode.md) replaces them (proposed, not yet built).
+  [ADR-0032](docs/adr/0032-intranet-access-mode.md) replaces them (being built: it serves nothing yet).
 - Never commit secrets, tokens, keys, `.env` files or real personal data. Use `.env.example` with placeholders.
 - No hostnames, IPs, domains or tailnet names of any real deployment in this repo. Everything is configuration.
 - The effective sensitivity ceiling of a request is `min(listener_ceiling, token_ceiling)`. Never derive the
