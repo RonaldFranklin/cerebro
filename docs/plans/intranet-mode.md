@@ -65,4 +65,5 @@ characterization starts from `tests/integration/test_standard_mode_contract.py`,
 - Pull requests #132 to #134, of the retired approach, were closed unmerged. The correction of #132 is in ADR-0032,
   and step 6 has no guard to remove from `main`.
 - No instance of the edition branch was ever deployed (owner, 2026-11-30): step 5 documents a new installation only.
-- Next deploy of the standard instance: the image healthcheck is tested on hml before promoting ([roadmap](../roadmap.md#pending-owner-actions)).
+- Next deploy of the standard instance: the image healthcheck is tested on hml before promoting
+  ([roadmap](../roadmap.md#pending-owner-actions)).
