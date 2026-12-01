@@ -10,7 +10,7 @@ from typing import Final
 from cerebro.adapters.inbound.cli import ArgumentParser
 from cerebro.adapters.inbound.input_limits import MAX_INPUT_BYTES
 from cerebro.adapters.outbound.sqlite.standard_credentials import UnreadableState, has_token_records
-from cerebro.application.use_cases.authenticate_static_token import InvalidStaticToken, check_static_token
+from cerebro.application.use_cases.authenticate_static_token import AuthenticateStaticToken, InvalidStaticToken
 from cerebro.bootstrap.access_mode import INTRANET_MARKER, marked_for_intranet
 from cerebro.bootstrap.container import STATE_FILE
 from cerebro.bootstrap.origins import parse_origin
@@ -39,7 +39,8 @@ class IntranetConfig:
     """A configuration that passed every check. Only ``check_intranet`` builds one."""
 
     settings: Settings
-    token: str = field(repr=False)
+    authenticate: AuthenticateStaticToken = field(repr=False)
+    """Holds the token's digest; the token itself is not kept."""
     host: str
     port: int
     origin: str
@@ -73,7 +74,7 @@ def check_intranet(arguments: Sequence[str], environment: MutableMapping[str, st
             f"remove {', '.join(given)}: settings of the standard access mode, and CEREBRO_ACCESS_MODE is 'intranet'"
         )
     try:
-        token = check_static_token(secret)
+        authenticate = AuthenticateStaticToken(secret)
     except InvalidStaticToken as error:
         raise ConfigurationError(f"CEREBRO_TOKEN: {error}") from None
     if environment.get("CEREBRO_INTRANET_NO_AUTH_ACKNOWLEDGED") != "yes":
@@ -93,7 +94,7 @@ def check_intranet(arguments: Sequence[str], environment: MutableMapping[str, st
     _refuse_standard_credentials(settings.state_dir)
     _require_mark(settings.content_repo)
     return IntranetConfig(
-        settings=settings, token=token, host=host, port=port, origin=origin, web_dist=options.web_dist
+        settings=settings, authenticate=authenticate, host=host, port=port, origin=origin, web_dist=options.web_dist
     )
 
 

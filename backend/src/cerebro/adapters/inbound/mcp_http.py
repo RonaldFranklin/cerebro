@@ -24,7 +24,7 @@ from cerebro.domain.access import AccessCeiling, AccessContext
 from cerebro.domain.access import Scope as AgentScope
 
 MAX_PENDING_OBSERVATIONS = 16
-_BEARER = re.compile(r"Bearer ([a-z0-9_~-]{1,512})", re.ASCII | re.IGNORECASE)
+BEARER = re.compile(r"Bearer ([a-z0-9_~-]{1,512})", re.ASCII | re.IGNORECASE)
 
 
 def decode_frame(body: bytes) -> dict[str, object]:
@@ -69,7 +69,7 @@ def http_app(
             raise AuthenticationFailed
         ceiling = ceilings.get(raw.scope["server"][1])
         values = raw.headers.getlist("authorization")
-        credential = _BEARER.fullmatch(values[0]) if len(values) == 1 else None
+        credential = BEARER.fullmatch(values[0]) if len(values) == 1 else None
         if ceiling is None or credential is None:
             raise AuthenticationFailed
         ctx = authenticate.execute(AuthenticateTokenRequest(secret=credential[1], listener=ceiling))

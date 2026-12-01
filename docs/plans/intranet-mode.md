@@ -1,7 +1,7 @@
 # Plan: intranet access mode
 
-Decision record: [ADR-0032](../adr/0032-intranet-access-mode.md). Status: approved on
-2026-11-30. Steps 1 and 2 are merged; steps 3 to 6 are planned.
+Decision record: [ADR-0032](../adr/0032-intranet-access-mode.md). Status: approved on 2026-11-30. Steps 1 and 2 are merged, step 3 is
+implemented and awaits the owner; steps 4 to 6 are planned.
 
 The behaviour was built and tested on the branch `edition/intranet` (pull requests #127 and #129 to #131), which is
 the source to port from. It stays readable under the tag `archive/edition-intranet` after step 6.
@@ -34,6 +34,10 @@ Step 2 does not serve anything in intranet mode, and no step before 4 serves an 
 SQLite creates journal files beside a database in WAL mode even when it opens it read only, so the credential check
 copies `state.sqlite` and its log to a private temporary directory and opens that copy with `mode=ro`. Step 4's
 characterization starts from `tests/integration/test_standard_mode_contract.py`, written on the code before step 2.
+
+Step 3 edits one test file of step 2, `test_access_mode.py`, which expected a valid configuration to end saying the
+mode was not complete: it now ends only at a port that is taken, and the checked configuration holds the
+authentication, not the token. The standard mode's tests are unchanged.
 
 ## 3. Porting
 

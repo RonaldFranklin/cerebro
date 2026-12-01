@@ -309,6 +309,24 @@ an error naming its path and version, and is never deleted, upgraded or repaired
   writer lock only stops Cérebro's own writers: an outside edit between the clean-state check and the write is
   overwritten.
 
+### Intranet access mode ([ADR-0032](adr/0032-intranet-access-mode.md))
+
+The topology above is the standard access mode. In the intranet mode, still being built, `cerebro-mcp` serves one
+listener at `restricted` on an internal network, today `/mcp` only. The composition root reads the mode once
+(`bootstrap/access_mode.py`), runs the startup checks (`bootstrap/intranet_config.py`) and wires that mode's adapters;
+both modes share the tool wiring and server settings (`bootstrap/serving.py`). `adapters/inbound/intranet_mcp.py`
+wraps the unchanged `mcp_http` to learn the client's declared name and to refuse requests that carry Cloudflare headers.
+
+Accepted risks of the intranet mode (owner decision, 2026-11-30):
+
+- Whoever holds the one token reads and changes every note, including core notes. There is no per-client revocation.
+- Attribution is whatever the client declares; the write quota is per declared name, so changing the name resets it,
+  and everyone using the same client software shares it.
+- Over plain HTTP the token and the notes can be read on the network. A tunnel or public proxy publishes the instance
+  beyond it; only Cloudflare's headers are recognized and refused.
+- The content mark and the credential checks stop an accidental switch from the standard mode, not an operator who
+  creates the mark.
+
 ## 6. Frontend
 
 - React + TypeScript + Vite. Data fetching through a small `api/` layer (the UI's port); components never call

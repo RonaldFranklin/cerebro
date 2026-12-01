@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from cerebro.application.dto import IssueAgentTokenRequest, RevokeAgentTokenRequest
+from cerebro.application.use_cases.authenticate_static_token import StaticTokenRequest
 from cerebro.bootstrap.access_mode import AccessMode, read_access_mode
 from cerebro.bootstrap.browser import owner_credentials
 from cerebro.bootstrap.container import build_container
@@ -25,7 +26,8 @@ from tests.integration.content_kit import SampleRepo, make_sample_repo
 from tests.integration.test_cli_bootstrap import SAMPLE
 
 TOKEN = "fixture-token-" + "0123456789abcdef" * 3
-NOT_COMPLETE = "the intranet access mode is not complete"
+UNAVAILABLE = "MCP server unavailable"
+"""What a start that passed every check reports when it cannot listen."""
 MARKER = "cerebro-intranet"
 OWNER = AccessContext.for_owner(AccessCeiling(Sensitivity.RESTRICTED))
 
@@ -101,20 +103,24 @@ def start(
 
 def refused(done: subprocess.CompletedProcess[str], *named: str) -> None:
     assert done.returncode == 2, done.stderr
-    assert NOT_COMPLETE not in done.stderr
+    assert UNAVAILABLE not in done.stderr
     for text in named:
         assert text in done.stderr, done.stderr
 
 
-def test_a_valid_configuration_passes_every_check_and_serves_nothing_yet(tmp_path: Path) -> None:
-    instance = make_instance(tmp_path)
+def start_on_a_taken_port(instance: Instance) -> subprocess.CompletedProcess[str]:
+    """A start that gets as far as listening, and no further."""
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         probe.listen()
-        # The port is taken: a start that listened before refusing would report that instead.
-        done = start(instance, env=environment(CEREBRO_PORT=str(probe.getsockname()[1])))
-    assert done.returncode == 2
-    assert NOT_COMPLETE in done.stderr
+        return start(instance, env=environment(CEREBRO_PORT=str(probe.getsockname()[1])))
+
+
+def test_a_valid_configuration_passes_every_check_and_only_then_listens(tmp_path: Path) -> None:
+    instance = make_instance(tmp_path)
+    done = start_on_a_taken_port(instance)
+    assert done.returncode == 1
+    assert UNAVAILABLE in done.stderr
     assert not instance.state.exists()
 
 
@@ -214,8 +220,8 @@ def test_an_empty_state_database_of_this_version_is_accepted_and_left_alone(tmp_
     # Cleanly closed, the database has no journal files, and the check must not create them.
     for suffix in ("-wal", "-shm"):
         (instance.state / f"state.sqlite{suffix}").unlink(missing_ok=True)
-    done = start(instance)
-    assert NOT_COMPLETE in done.stderr, done.stderr
+    done = start_on_a_taken_port(instance)
+    assert UNAVAILABLE in done.stderr, done.stderr
 
 
 @pytest.mark.parametrize("damage", ["garbage", "empty", "unknown-version", "no-table", "link", "directory", "closed"])
@@ -375,6 +381,7 @@ def test_the_container_option_excludes_a_host_and_needs_docker(tmp_path: Path, m
 
 
 def test_the_checked_configuration(tmp_path: Path) -> None:
+    checked_ceiling = AccessCeiling(Sensitivity.RESTRICTED)
     instance = make_instance(tmp_path)
     arguments = ["--config", str(instance.config), "--web-dist", str(tmp_path)]
     env = environment()
@@ -382,7 +389,7 @@ def test_the_checked_configuration(tmp_path: Path) -> None:
     assert (checked.host, checked.port, checked.origin) == ("127.0.0.1", 8770, "http://localhost:8770")
     assert checked.web_dist == tmp_path
     assert checked.settings == load_settings(instance.config, {})
-    assert checked.token == TOKEN
+    assert checked.authenticate.execute(StaticTokenRequest(TOKEN, checked_ceiling, None)).scopes == set(Scope)
     assert TOKEN not in repr(checked)
     assert "CEREBRO_TOKEN" not in env
     given = environment(CEREBRO_HOST="::", CEREBRO_PORT="443", CEREBRO_ORIGIN="https://cerebro.example.invalid")
